@@ -10,7 +10,7 @@ const CommandRequestSchema = z.object({
 
 const QueryRequestSchema = z.object({
   query: z.string().min(1).max(500),
-  telemetry: z.record(z.unknown()).optional()
+  telemetry: z.record(z.string(), z.unknown()).optional()
 });
 
 aiRouter.post('/command', async (req: Request, res: Response, next: NextFunction) => {
@@ -19,7 +19,7 @@ aiRouter.post('/command', async (req: Request, res: Response, next: NextFunction
     if (!parseResult.success) {
       res.status(400).json({
         error: 'Invalid Request',
-        details: parseResult.error.format()
+        details: z.treeifyError(parseResult.error)
       });
       return;
     }
@@ -48,7 +48,7 @@ aiRouter.post('/query', async (req: Request, res: Response, next: NextFunction) 
     if (!parseResult.success) {
       res.status(400).json({
         error: 'Invalid Request',
-        details: parseResult.error.format()
+        details: z.treeifyError(parseResult.error)
       });
       return;
     }

@@ -14,7 +14,7 @@ worldgenRouter.post('/generate', async (req: Request, res: Response, next: NextF
     if (!parseResult.success) {
       res.status(400).json({
         error: 'Invalid Request',
-        details: parseResult.error.format()
+        details: z.treeifyError(parseResult.error)
       });
       return;
     }
@@ -25,7 +25,7 @@ worldgenRouter.post('/generate', async (req: Request, res: Response, next: NextF
     if (!validation.success) {
       res.status(500).json({
         error: 'World Generation Validation Failure',
-        details: validation.error.format()
+        details: z.treeifyError(validation.error)
       });
       return;
     }

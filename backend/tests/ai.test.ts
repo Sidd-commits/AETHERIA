@@ -134,4 +134,24 @@ describe('Backend AI Command & Query Endpoints', () => {
     expect(res.body.answer).toContain('Stability Index: 35%');
     expect(res.body.answer).toContain('elevated tidal shear');
   });
+
+  it('correctly disambiguates gravity grid, euler mode, energy burst, and frontend palette indices', async () => {
+    const gridRes = await request(app).post('/api/ai/command').send({ text: 'show gravity grid' });
+    expect(gridRes.status).toBe(200);
+    expect(gridRes.body.command.type).toBe('TOGGLE_SPACETIME_GRID');
+
+    const eulerRes = await request(app).post('/api/ai/command').send({ text: 'switch integrator to euler' });
+    expect(eulerRes.status).toBe(200);
+    expect(eulerRes.body.command.type).toBe('SET_INTEGRATOR_MODE');
+    expect(eulerRes.body.command.payload.mode).toBe('EULER');
+
+    const energyRes = await request(app).post('/api/ai/command').send({ text: 'spawn energy burst' });
+    expect(energyRes.status).toBe(200);
+    expect(energyRes.body.command.type).toBe('SPAWN_ENERGY_BURST');
+
+    const blueRes = await request(app).post('/api/ai/command').send({ text: 'change palette to cyan blue' });
+    expect(blueRes.status).toBe(200);
+    expect(blueRes.body.command.type).toBe('SET_PALETTE');
+    expect(blueRes.body.command.payload.index).toBe(1);
+  });
 });

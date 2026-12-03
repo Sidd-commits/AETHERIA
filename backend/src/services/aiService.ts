@@ -7,6 +7,8 @@ export const CommandPayloadSchema = z.object({
     'TRIGGER_SUPERNOVA',
     'RESET_ECOSYSTEM',
     'SPAWN_GALAXY',
+    'SPAWN_ENERGY_BURST',
+    'SPAWN_BLACK_HOLE',
     'SET_PALETTE',
     'DESTROY_ENTITY',
     'ALIGN_ORBITS',
@@ -19,7 +21,7 @@ export const CommandPayloadSchema = z.object({
     'RESUME_LIVE',
     'REPLAY_LAST_EVENT'
   ]),
-  payload: z.record(z.unknown()).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
   confidence: z.number().min(0).max(1).default(0.95),
   reasoning: z.string().optional()
 });
@@ -79,8 +81,8 @@ export class AIService {
   private static fallbackHeuristicParser(text: string): ParsedAICommand | null {
     const lower = text.toLowerCase();
 
-    // Gravity adjustments
-    if (lower.includes('gravity') || lower.includes('pull')) {
+    // Gravity adjustments (exclude "gravity grid" which maps to spacetime visualization)
+    if ((lower.includes('gravity') || lower.includes('pull')) && !lower.includes('gravity grid')) {
       if (lower.includes('high') || lower.includes('heavy') || lower.includes('increase') || lower.includes('strong')) {
         return {
           type: 'SET_GRAVITY',
@@ -153,6 +155,16 @@ export class AIService {
       };
     }
 
+    // Energy burst (check before supernova 'burst' check)
+    if (lower.includes('energy burst') || lower.includes('energy wave')) {
+      return {
+        type: 'SPAWN_ENERGY_BURST',
+        payload: { count: 250 },
+        confidence: 0.94,
+        reasoning: 'Released radiant energy burst across ecosystem.'
+      };
+    }
+
     // Supernova / explosions
     if (
       !lower.includes('replay') &&
@@ -174,6 +186,20 @@ export class AIService {
         payload: {},
         confidence: 0.99,
         reasoning: 'Ecosystem reset to initial steady-state cosmic equilibrium.'
+      };
+    }
+
+    // Black hole creation (before generic 'spawn' galaxy check)
+    if (
+      (lower.includes('black hole') || lower.includes('singularity')) &&
+      !lower.includes('destroy') &&
+      !lower.includes('obliterate')
+    ) {
+      return {
+        type: 'SPAWN_BLACK_HOLE',
+        payload: { mass: 140, radius: 1.0 },
+        confidence: 0.93,
+        reasoning: 'Spawned relativistic singularity black hole.'
       };
     }
 
@@ -215,12 +241,21 @@ export class AIService {
     }
 
     // Physics integrator selection
-    if (lower.includes('integrator') || lower.includes('verlet') || lower.includes('precision physics')) {
+    if (
+      lower.includes('integrator') ||
+      lower.includes('verlet') ||
+      lower.includes('euler') ||
+      lower.includes('precision physics')
+    ) {
+      const mode = lower.includes('euler') ? 'EULER' : 'VERLET';
       return {
         type: 'SET_INTEGRATOR_MODE',
-        payload: { mode: 'VERLET' },
+        payload: { mode },
         confidence: 0.92,
-        reasoning: 'Switched to symplectic Velocity-Verlet energy-conserving physics.'
+        reasoning:
+          mode === 'EULER'
+            ? 'Switched to high-throughput Semi-Implicit Euler physics.'
+            : 'Switched to symplectic Velocity-Verlet energy-conserving physics.'
       };
     }
 
@@ -234,25 +269,32 @@ export class AIService {
       };
     }
 
-    // Destroy entity / black hole vacuum
+    // Destroy entity
     if (lower.includes('destroy') || lower.includes('obliterate') || lower.includes('black hole')) {
+      const targetType = lower.includes('black hole')
+        ? 'ALL_BLACK_HOLES'
+        : lower.includes('planet')
+          ? 'ALL_PLANETS'
+          : lower.includes('asteroid')
+            ? 'ASTEROID'
+            : 'ALL';
       return {
         type: 'DESTROY_ENTITY',
-        payload: { targetType: 'all_debris' },
+        payload: { targetType },
         confidence: 0.88,
-        reasoning: 'Obliterated cosmic debris in focus.'
+        reasoning: `Obliterated targeted celestial bodies (${targetType}).`
       };
     }
 
-    // Palette shift
+    // Palette shift aligned with frontend PALETTES (0: Void Ultraviolet, 1: Cyber Cyan, 2: Sunset Magenta, 3: Hyper Emerald, 4: Solar Flare, 5: Prismatic)
     if (lower.includes('palette') || lower.includes('color') || lower.includes('theme')) {
-      let index = 0;
-      if (lower.includes('nebula') || lower.includes('cyan')) index = 0;
-      else if (lower.includes('supernova') || lower.includes('fire')) index = 1;
-      else if (lower.includes('void') || lower.includes('purple')) index = 2;
-      else if (lower.includes('aurora') || lower.includes('green')) index = 3;
-      else if (lower.includes('cyber') || lower.includes('gold')) index = 4;
-      else if (lower.includes('spectrum')) index = 5;
+      let index = 1;
+      if (lower.includes('void') || lower.includes('purple') || lower.includes('violet')) index = 0;
+      else if (lower.includes('blue') || lower.includes('cyan') || lower.includes('cyber')) index = 1;
+      else if (lower.includes('magenta') || lower.includes('pink') || lower.includes('sunset')) index = 2;
+      else if (lower.includes('aurora') || lower.includes('green') || lower.includes('emerald')) index = 3;
+      else if (lower.includes('solar') || lower.includes('fire') || lower.includes('gold') || lower.includes('amber')) index = 4;
+      else if (lower.includes('spectrum') || lower.includes('rainbow') || lower.includes('nebula')) index = 5;
 
       return {
         type: 'SET_PALETTE',

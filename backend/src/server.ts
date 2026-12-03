@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
@@ -55,8 +57,14 @@ export function createApp() {
   return app;
 }
 
-// Start standalone server when executed directly
-if (process.env.NODE_ENV !== 'test') {
+const isTestEnv = process.env.NODE_ENV === 'test';
+const isServerless = Boolean(process.env.VERCEL);
+const isDirectExecution =
+  typeof process.argv[1] === 'string' &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+// Start standalone HTTP server only when executed directly (tsx/node CLI), never when imported by tests or serverless adapters
+if (!isTestEnv && !isServerless && isDirectExecution) {
   const app = createApp();
   app.listen(env.PORT, () => {
     console.log(`🌌 AETHERIA Backend service running on http://localhost:${env.PORT}`);
