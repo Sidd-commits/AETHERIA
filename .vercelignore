@@ -1,0 +1,18 @@
+# Exclude non-runtime folders & secrets from Vercel build context
+.git/
+.github/
+.gemini/
+.agents/
+.cursor/
+references/
+scratch/
+docs/
+docker/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+**/*.test.ts
+frontend/tests/
+backend/tests/

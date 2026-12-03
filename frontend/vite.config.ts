@@ -3,17 +3,31 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   server: {
     host: true,
-    port: 3000,
-    open: false
+    port: 3003,
+    strictPort: true,
+    open: false,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true
+      },
+      '/health': {
+        target: 'http://localhost:5000',
+        changeOrigin: true
+      }
+    }
   },
   build: {
     target: 'esnext',
     sourcemap: true,
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          three: ['three']
+        manualChunks(id) {
+          if (id.includes('node_modules/three') || id.includes('node_modules\\three')) {
+            return 'three';
+          }
+          return undefined;
         }
       }
     }

@@ -5,21 +5,23 @@ import { LogLevel, Logger } from '../utils/logger';
  * Environment Variables Schema Definition
  */
 export const EnvSchema = z.object({
-  VITE_API_URL: z.string().url().optional().default('http://localhost:5000'),
+  VITE_API_URL: z
+    .string()
+    .refine(
+      (val) => val === '' || val.startsWith('/') || /^https?:\/\/.+/.test(val),
+      'VITE_API_URL must be a valid HTTP(S) URL, a relative path (/), or empty for same-origin'
+    )
+    .optional()
+    .default(import.meta.env?.DEV ? 'http://localhost:5000' : ''),
   VITE_OPENAI_API_KEY: z.string().optional().default(''),
   VITE_APP_ENV: z.enum(['development', 'production', 'test']).default('development'),
   VITE_LOG_LEVEL: z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR', 'NONE']).default('INFO'),
-  VITE_DEFAULT_PARTICLE_COUNT: z
-    .string()
-    .transform((val) => parseInt(val, 10))
-    .pipe(z.number().min(1000).max(30000))
-    .optional()
-    .default('10000'),
+  VITE_DEFAULT_PARTICLE_COUNT: z.coerce.number().int().min(1000).max(30000).optional().default(10000),
   VITE_ENABLE_AI_VOICE: z
-    .string()
-    .transform((val) => val === 'true' || val === '1')
+    .union([z.boolean(), z.string()])
+    .transform((val) => val === true || val === 'true' || val === '1')
     .optional()
-    .default('true')
+    .default(true)
 });
 
 export type AppEnvironment = z.infer<typeof EnvSchema>;
@@ -40,7 +42,7 @@ function loadEnvironment(): AppEnvironment {
   const parseResult = EnvSchema.safeParse(rawEnv);
 
   if (!parseResult.success) {
-    console.error('❌ Environment validation failed:', parseResult.error.format());
+    console.error('❌ Environment validation failed:', z.treeifyError(parseResult.error));
     // Fall back to defaults rather than crashing in production
     return EnvSchema.parse({});
   }
