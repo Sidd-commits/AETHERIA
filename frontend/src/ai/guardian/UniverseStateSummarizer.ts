@@ -96,13 +96,14 @@ export class UniverseStateSummarizer {
     let totalParticleEnergy = 0;
     let sumSpeedSq = 0;
     const sampleStride = 4; // Sample every 4th particle for fast 60fps performance
-    const sampleCount = Math.floor(count / sampleStride);
+    let sampledParticles = 0;
 
     // 8 Spatial Octant Energy Bins
     const octantEnergies = new Float32Array(8);
     const octantCounts = new Uint32Array(8);
 
     for (let i = 0; i < count; i += sampleStride) {
+      sampledParticles++;
       const i3 = i * 3;
       const vx = velocities[i3];
       const vy = velocities[i3 + 1];
@@ -123,10 +124,10 @@ export class UniverseStateSummarizer {
       octantCounts[octantIdx]++;
     }
 
-    // Scale up sampled energy
-    totalParticleEnergy *= sampleStride;
-    const avgParticleEnergy = count > 0 ? totalParticleEnergy / count : 0;
-    const meanSpeedSq = sampleCount > 0 ? sumSpeedSq / sampleCount : 0;
+    // Scale energy strictly from actual sampled count (handles non-multiples of sampleStride and count < 4)
+    const avgParticleEnergy = sampledParticles > 0 ? totalParticleEnergy / sampledParticles : 0;
+    totalParticleEnergy = avgParticleEnergy * count;
+    const meanSpeedSq = sampledParticles > 0 ? sumSpeedSq / sampledParticles : 0;
     const velocityDispersion = Math.sqrt(meanSpeedSq);
 
     // Find Highest Energy Region
@@ -269,7 +270,8 @@ export class UniverseStateSummarizer {
         title: 'Normalize Gravity Constant',
         text: 'High gravity constant is accelerating particle collapse. Set gravity to 1.0 to stabilize orbital trajectories.',
         suggestedActionName: '⚡ Reset Gravity (1.0)',
-        suggestedActionCommand: 'SET_GRAVITY'
+        suggestedActionCommand: 'SET_GRAVITY',
+        suggestedActionPayload: { gravityConstant: 1.0 }
       });
     }
 
@@ -279,7 +281,8 @@ export class UniverseStateSummarizer {
         title: 'Seed Radiant Life Bloom',
         text: 'Ecosystem vitality is sub-optimal. Inject radiant energy particles and seed 150 new living organisms.',
         suggestedActionName: '🌱 Seed Life',
-        suggestedActionCommand: 'SEED_LIFE'
+        suggestedActionCommand: 'SEED_ORGANISMS',
+        suggestedActionPayload: { count: 150 }
       });
     }
 
@@ -304,9 +307,9 @@ export class UniverseStateSummarizer {
       stabilityFactors: {
         velocityDispersion: Math.round(velocityDispersion * 100) / 100,
         gravitationalStress: Math.round(stabilityPenalty * 10) / 10,
-        orbitalDecayRisk: Math.min(
-          1.0,
-          blackHoleCount * 0.4 + (config.gravityConstant - 1.0) * 0.2
+        orbitalDecayRisk: Math.max(
+          0,
+          Math.min(1.0, blackHoleCount * 0.4 + Math.max(0, config.gravityConstant - 1.0) * 0.2)
         ),
         boundaryPressure: Math.min(1.0, velocityDispersion / 4.0)
       },

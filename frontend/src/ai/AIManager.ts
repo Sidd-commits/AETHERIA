@@ -29,6 +29,9 @@ export class AIManager {
   private voiceState: VoiceState = 'IDLE';
   private history: CommandHistoryItem[] = [];
   private pendingDestructiveCommand: AIStructuredCommand | null = null;
+  private suspendVoiceCommands: boolean = false;
+  private executingResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeParseSeq: number = 0;
   private stateChangeListeners: Set<
     (
       state: VoiceState,
@@ -59,7 +62,9 @@ export class AIManager {
         this.setState('TRANSCRIBING', { transcript });
       },
       onFinal: (transcript) => {
-        this.processNaturalLanguageInput(transcript);
+        if (!this.suspendVoiceCommands) {
+          this.processNaturalLanguageInput(transcript);
+        }
       },
       onError: (errorMsg) => {
         this.setState('ERROR', { error: errorMsg });
@@ -94,6 +99,10 @@ export class AIManager {
 
   public getHistory(): ReadonlyArray<CommandHistoryItem> {
     return this.history;
+  }
+
+  public setSuspendVoiceCommands(suspend: boolean): void {
+    this.suspendVoiceCommands = suspend;
   }
 
   public getPendingDestructiveCommand(): AIStructuredCommand | null {
@@ -131,28 +140,22 @@ export class AIManager {
     const transcript = (text || '').trim();
     if (!transcript) return;
 
-    // Check if answering pending confirmation (e.g. "yes", "confirm", "no", "cancel")
+    // Check if answering pending confirmation (word-boundary matched so "chrono"/"supernova"/"normal" never false-trigger)
     if (this.pendingDestructiveCommand) {
       const lower = transcript.toLowerCase();
-      if (
-        lower.includes('yes') ||
-        lower.includes('confirm') ||
-        lower.includes('proceed') ||
-        lower.includes('do it')
-      ) {
+      if (/\b(yes|confirm|proceed|do it)\b/.test(lower)) {
         this.confirmPendingDestructiveCommand();
         return;
-      } else if (
-        lower.includes('no') ||
-        lower.includes('cancel') ||
-        lower.includes('abort') ||
-        lower.includes('stop')
-      ) {
+      } else if (/\b(no|cancel|abort|stop|nope)\b/.test(lower)) {
         this.cancelPendingDestructiveCommand();
         return;
+      } else {
+        // User issued a different command: clear stale confirmation prompt
+        this.pendingDestructiveCommand = null;
       }
     }
 
+    const parseSeq = ++this.activeParseSeq;
     this.setState('REASONING', { transcript });
 
     const adapter = this.adapterRegistry.getActiveAdapter();
@@ -160,6 +163,9 @@ export class AIManager {
 
     // 1. Adapter Parse
     const parseResult = await adapter.parseCommand(transcript, context);
+    if (parseSeq !== this.activeParseSeq) {
+      return; // Superseded by a newer command
+    }
 
     if (!parseResult.success || !parseResult.command) {
       const errorMsg = parseResult.errorMessage || 'Unable to parse command.';
@@ -296,7 +302,11 @@ export class AIManager {
         'VOICE_AI'
       );
 
-      setTimeout(() => {
+      if (this.executingResetTimer !== null) {
+        clearTimeout(this.executingResetTimer);
+      }
+      this.executingResetTimer = setTimeout(() => {
+        this.executingResetTimer = null;
         if (this.voiceState === 'EXECUTING') {
           this.setState('IDLE');
         }
@@ -324,6 +334,25 @@ export class AIManager {
     const { action, parameters } = command;
 
     switch (action as AIActionType) {
+      case 'CREATE_STAR':
+        this.commandBus.dispatch(
+          'SPAWN_ENTITY',
+          {
+            entity: {
+              type: 'STAR',
+              name: parameters.name || 'AI Star',
+              radius: parameters.radius || 1.0,
+              mass: parameters.mass || 65.0,
+              energy: parameters.energy || 900.0,
+              luminosity: parameters.luminosity || 1.4,
+              color: parameters.color || '#fee140',
+              position: parameters.position || { x: 0, y: 0, z: 0 }
+            }
+          },
+          'VOICE_AI'
+        );
+        break;
+
       case 'CREATE_PLANET':
         this.commandBus.dispatch(
           'SPAWN_ENTITY',
@@ -376,16 +405,18 @@ export class AIManager {
         break;
 
       case 'SET_GRAVITY':
-      case 'ADJUST_GRAVITY':
+      case 'ADJUST_GRAVITY': {
+        const isReset = parameters.direction === 'reset' && parameters.gravityConstant === undefined;
         this.commandBus.dispatch(
           'SET_GRAVITY',
           {
-            gravityConstant: parameters.gravityConstant,
+            gravityConstant: isReset ? 1.0 : parameters.gravityConstant,
             multiplier: parameters.multiplier
           },
           'VOICE_AI'
         );
         break;
+      }
 
       case 'ALIGN_ORBITS':
         this.commandBus.dispatch(

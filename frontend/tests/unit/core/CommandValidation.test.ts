@@ -112,5 +112,29 @@ describe('Command Bus & Validation Unit Tests', () => {
       expect(result.sanitizedCommand?.action).toBe('CREATE_BLACK_HOLE');
       expect(result.sanitizedCommand?.parameters.mass).toBe(150);
     });
+
+    it('rejects non-numeric orbitalRadius, invalid integrator modes, and clamps black hole radius', () => {
+      const badOrb = CommandValidator.validate({
+        action: 'CREATE_PLANET',
+        confidence: 0.9,
+        parameters: { orbitalRadius: '5 AU' }
+      });
+      expect(badOrb.isValid).toBe(false);
+
+      const badMode = CommandValidator.validate({
+        action: 'SET_INTEGRATOR_MODE',
+        confidence: 0.9,
+        parameters: { mode: 'RK99' }
+      });
+      expect(badMode.isValid).toBe(false);
+
+      const clampedBh = CommandValidator.validate({
+        action: 'CREATE_BLACK_HOLE',
+        confidence: 0.9,
+        parameters: { radius: 99 }
+      });
+      expect(clampedBh.isValid).toBe(true);
+      expect(clampedBh.sanitizedCommand?.parameters.radius).toBe(5.0);
+    });
   });
 });

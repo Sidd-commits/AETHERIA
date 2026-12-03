@@ -90,8 +90,8 @@ export class AetherGuardian {
           metrics: { planetCount: 0, totalEntities: entityCounts.totalCelestial },
           suggestedAction: {
             label: '🪐 Create a Planet',
-            actionCommand: 'CREATE_PLANET',
-            payload: { radius: 0.35, mass: 1.8, color: '#00f5a0' }
+            actionCommand: 'SPAWN_ENTITY',
+            payload: { entity: { type: 'PLANET', radius: 0.35, mass: 1.8, color: '#00f5a0' } }
           }
         };
       }
@@ -265,8 +265,7 @@ export class AetherGuardian {
 
     // QUESTION 5: "What will happen if I increase gravity?"
     if (
-      q.includes('what will happen') ||
-      q.includes('what happens') ||
+      ((q.includes('what will happen') || q.includes('what happens')) && q.includes('gravity')) ||
       (q.includes('increase') && q.includes('gravity')) ||
       (q.includes('if i') && q.includes('gravity'))
     ) {
@@ -287,8 +286,8 @@ export class AetherGuardian {
         },
         suggestedAction: {
           label: '⚡ Increase Gravity (1.5x)',
-          actionCommand: 'ADJUST_GRAVITY',
-          payload: { multiplier: 1.5, direction: 'increase' }
+          actionCommand: 'SET_GRAVITY',
+          payload: { multiplier: 1.5 }
         }
       };
     }
@@ -312,7 +311,7 @@ export class AetherGuardian {
         metrics: { ...ecosystem },
         suggestedAction: {
           label: '🌱 Seed 150 Organisms',
-          actionCommand: 'SEED_LIFE',
+          actionCommand: 'SEED_ORGANISMS',
           payload: { count: 150 }
         }
       };
@@ -330,7 +329,8 @@ export class AetherGuardian {
       metrics: { epochTime, stabilityScore, stabilityStatus, entityCounts },
       suggestedAction: {
         label: '🪐 Create a Planet',
-        actionCommand: 'CREATE_PLANET'
+        actionCommand: 'SPAWN_ENTITY',
+        payload: { entity: { type: 'PLANET', radius: 0.35, mass: 1.8, color: '#00f5a0' } }
       }
     };
   }
@@ -358,7 +358,9 @@ export class AetherGuardian {
       anomalies: telemetry.anomalies.map((a) => a.title)
     });
 
-    const res = await adapter.parseCommand(`Guardian Question: ${question}`, {
+    const res = await adapter.parseCommand(
+      `Guardian Question: ${question}\nTelemetry Snapshot: ${summaryStr}`,
+      {
       dominantBodiesCount: telemetry.entityCounts.totalCelestial,
       activePreset: telemetry.activePreset,
       timeScale: telemetry.timeScale,

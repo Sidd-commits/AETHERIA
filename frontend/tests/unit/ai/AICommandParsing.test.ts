@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { HeuristicLocalAdapter } from '../../../src/ai/adapters/HeuristicLocalAdapter';
+import { AetherGuardian } from '../../../src/ai/guardian/AetherGuardian';
+import { UniverseStateSummarizer } from '../../../src/ai/guardian/UniverseStateSummarizer';
+import { UniverseEngine } from '../../../src/universe/UniverseEngine';
 import { SimulationContext } from '../../../src/types/ai';
 
 describe('AI Natural Language Command Parsing Unit Tests', () => {
@@ -119,5 +122,50 @@ describe('AI Natural Language Command Parsing Unit Tests', () => {
     expect(result.success).toBe(false);
     expect(result.errorMessage).toBeDefined();
     expect(result.errorMessage).toContain('Could not determine a recognized simulation action');
+  });
+
+  it('AETHER Guardian & Summarizer emit valid CommandBus action names and payloads', async () => {
+    const engine = new UniverseEngine();
+    engine.setGravity(2.5);
+    const snapshot = engine.getSnapshot();
+    const summary = UniverseStateSummarizer.summarize(snapshot, { ...engine.getConfig() });
+
+    const gravityRec = summary.recommendations.find((r) => r.id === 'rec_normalize_gravity');
+    expect(gravityRec?.suggestedActionCommand).toBe('SET_GRAVITY');
+    expect(gravityRec?.suggestedActionPayload?.gravityConstant).toBe(1.0);
+
+    const guardian = AetherGuardian.getInstance();
+    const gravQuery = await guardian.query('What will happen if I increase gravity?', summary);
+    expect(gravQuery.suggestedAction?.actionCommand).toBe('SET_GRAVITY');
+    expect(gravQuery.suggestedAction?.payload?.multiplier).toBe(1.5);
+
+    const lifeQuery = await guardian.query('How is the ecosystem population?', summary);
+    expect(lifeQuery.suggestedAction?.actionCommand).toBe('SEED_ORGANISMS');
+
+    const generalQuery = await guardian.query('Hello cosmos', summary);
+    expect(generalQuery.suggestedAction?.actionCommand).toBe('SPAWN_ENTITY');
+
+    // Low gravity should never yield negative orbitalDecayRisk
+    engine.setGravity(0.2);
+    const lowGravSummary = UniverseStateSummarizer.summarize(engine.getSnapshot(), { ...engine.getConfig() });
+    expect(lowGravSummary.stabilityFactors.orbitalDecayRisk).toBeGreaterThanOrEqual(0);
+  });
+
+  it('disambiguates reset gravity, gravity grid toggle, accretion preset, and scoped entity destruction', async () => {
+    const resetGrav = await adapter.parseCommand('Reset gravity', mockContext);
+    expect(resetGrav.command?.action).toBe('SET_GRAVITY');
+    expect(resetGrav.command?.parameters.gravityConstant).toBe(1.0);
+
+    const gravGrid = await adapter.parseCommand('Show gravity grid', mockContext);
+    expect(gravGrid.command?.action).toBe('TOGGLE_SPACETIME_GRID');
+
+    const accretionPreset = await adapter.parseCommand('Load black hole accretion', mockContext);
+    expect(accretionPreset.command?.action).toBe('LOAD_PRESET');
+    expect(accretionPreset.command?.parameters.preset).toBe('BLACK_HOLE_ACCRETION');
+
+    const destroyPlanets = await adapter.parseCommand('Destroy all planets', mockContext);
+    expect(destroyPlanets.command?.action).toBe('DESTROY_ENTITY');
+    expect(destroyPlanets.command?.parameters.targetType).toBe('ALL_PLANETS');
+    expect(destroyPlanets.command?.parameters.all).toBe(false);
   });
 });

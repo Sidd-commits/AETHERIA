@@ -77,7 +77,9 @@ export class CommandValidator {
         // Orbital radius: 1.5 - 25.0
         if (sanitizedParams.orbitalRadius !== undefined) {
           const orb = Number(sanitizedParams.orbitalRadius);
-          if (!isNaN(orb)) {
+          if (isNaN(orb) || orb <= 0) {
+            errors.push('Orbital radius must be a positive number');
+          } else {
             sanitizedParams.orbitalRadius = Math.max(1.5, Math.min(25.0, orb));
           }
         }
@@ -117,6 +119,16 @@ export class CommandValidator {
         if (sanitizedParams.accretionStrength !== undefined) {
           const acc = Number(sanitizedParams.accretionStrength);
           sanitizedParams.accretionStrength = Math.max(0.5, Math.min(5.0, acc || 2.0));
+        }
+
+        // Radius: 0.2 - 5.0
+        if (sanitizedParams.radius !== undefined) {
+          const r = Number(sanitizedParams.radius);
+          if (isNaN(r) || r <= 0) {
+            errors.push('Black hole radius must be a positive number');
+          } else {
+            sanitizedParams.radius = Math.max(0.2, Math.min(5.0, r));
+          }
         }
         break;
       }
@@ -219,13 +231,24 @@ export class CommandValidator {
         break;
       }
 
+      case 'SET_INTEGRATOR_MODE': {
+        if (sanitizedParams.mode !== undefined) {
+          const mode = String(sanitizedParams.mode).toUpperCase().trim();
+          if (mode !== 'VERLET' && mode !== 'EULER') {
+            errors.push('Integrator mode must be either VERLET or EULER');
+          } else {
+            sanitizedParams.mode = mode;
+          }
+        }
+        break;
+      }
+
       case 'PAUSE_SIMULATION':
       case 'RESUME_SIMULATION':
       case 'ALIGN_ORBITS':
       case 'CREATE_STAR':
       case 'TOGGLE_ORBITAL_TRAJECTORIES':
       case 'TOGGLE_SPACETIME_GRID':
-      case 'SET_INTEGRATOR_MODE':
       case 'REWIND_TIMELINE':
       case 'STEP_TIMELINE':
       case 'SCRUB_TIMELINE':

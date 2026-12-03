@@ -44,9 +44,11 @@ export class SpeechRecognitionEngine {
         this.recognition.maxAlternatives = 1;
 
         this.recognition.onstart = () => {
-          this.isListening = true;
-          this.notifyAll((cb) => cb.onStart?.());
-          this.startAudioAnalysis();
+          if (!this.isListening) {
+            this.isListening = true;
+            this.notifyAll((cb) => cb.onStart?.());
+            this.startAudioAnalysis();
+          }
         };
 
         this.recognition.onresult = (event: any) => {
@@ -86,8 +88,9 @@ export class SpeechRecognitionEngine {
           } else if (event.error === 'audio-capture') {
             msg = 'No microphone device found.';
             this.shouldRestart = false;
-          } else if (event.error === 'network') {
-            msg = 'Speech recognition network connection interrupted.';
+          } else if (event.error === 'network' || event.error === 'service-not-allowed') {
+            msg = 'Speech recognition network or service unavailable. Use text prompt fallback.';
+            this.shouldRestart = false;
           }
 
           this.notifyAll((cb) => cb.onError?.(msg));
@@ -176,6 +179,7 @@ export class SpeechRecognitionEngine {
   }
 
   public stop(): void {
+    const wasListening = this.isListening;
     this.shouldRestart = false;
     this.isListening = false;
     if (this.recognition) {
@@ -186,7 +190,9 @@ export class SpeechRecognitionEngine {
       }
     }
     this.stopAudioAnalysis();
-    this.notifyAll((cb) => cb.onEnd?.());
+    if (wasListening) {
+      this.notifyAll((cb) => cb.onEnd?.());
+    }
   }
 
   public toggle(): Promise<boolean> {
@@ -204,6 +210,7 @@ export class SpeechRecognitionEngine {
   private async startAudioAnalysis(): Promise<void> {
     if (this.isStartingAudio || this.analyser || this.audioContext) return; // Prevent duplicate audio pipelines
     this.isStartingAudio = true;
+    let capturedStream: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
@@ -211,6 +218,7 @@ export class SpeechRecognitionEngine {
         audio: true,
         video: false
       });
+      capturedStream = stream;
 
       // Guard against stop() called while awaiting microphone permission prompt
       if (!this.isListening) {
@@ -251,7 +259,13 @@ export class SpeechRecognitionEngine {
 
       sampleLoop();
     } catch {
-      // Microphone stream optional for waveform
+      // Release captured stream if AudioContext setup threw
+      if (capturedStream) {
+        capturedStream.getTracks().forEach((t) => t.stop());
+        if (this.microphoneStream === capturedStream) {
+          this.microphoneStream = null;
+        }
+      }
     } finally {
       this.isStartingAudio = false;
     }

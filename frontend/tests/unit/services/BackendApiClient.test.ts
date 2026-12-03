@@ -69,4 +69,35 @@ describe('BackendApiClient Unit Tests', () => {
     expect(presets[0].config.colorPalette).toBe('amber');
     expect(presets[0].config.stars).toBe(2);
   });
+
+  it('generates and sanitizes world configs from POST /api/worldgen/generate', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          config: {
+            theme: 'chaotic',
+            colorPalette: 'fire',
+            stars: 2,
+            planets: 4,
+            blackHoles: 1,
+            gravity: 2.2,
+            energyDensity: 0.9,
+            formationRate: 0.8
+          }
+        }),
+        { status: 200 }
+      )
+    );
+
+    const client = new BackendApiClient('');
+    expect(client.getBaseUrl()).toBe('');
+
+    const config = await client.generateWorldConfig('A chaotic fiery system with a black hole');
+    expect(config).not.toBeNull();
+    expect(config!.theme).toBe('chaotic');
+    expect(config!.colorPalette).toBe('amber');
+    expect(config!.stars).toBe(2);
+    expect(config!.blackHoles).toBe(1);
+  });
 });

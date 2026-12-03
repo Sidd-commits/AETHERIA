@@ -204,8 +204,8 @@ export class HeuristicLocalAdapter implements AICommandAdapter {
       }
     }
 
-    // 5. GRAVITY ADJUSTMENT ("Increase gravity", "Decrease gravity", "Make gravity stronger", "Set gravity to 2")
-    if (text.includes('gravity') || text.includes('gravitational')) {
+    // 5. GRAVITY ADJUSTMENT ("Increase gravity", "Decrease gravity", "Reset gravity", "Set gravity to 2")
+    if ((text.includes('gravity') || text.includes('gravitational')) && !text.includes('gravity grid')) {
       const isIncrease =
         text.includes('increase') ||
         text.includes('higher') ||
@@ -236,15 +236,27 @@ export class HeuristicLocalAdapter implements AICommandAdapter {
         };
       }
 
+      if (isReset && !isIncrease && !isDecrease) {
+        return {
+          action: 'SET_GRAVITY',
+          parameters: {
+            gravityConstant: 1.0,
+            direction: 'reset'
+          },
+          confidence: 0.95,
+          explanation: 'Resetting gravitational constant to default equilibrium (1.0G).'
+        };
+      }
+
       const multiplier = isIncrease ? 1.5 : isDecrease ? 0.65 : 1.0;
       return {
         action: 'ADJUST_GRAVITY',
         parameters: {
           multiplier,
-          direction: isIncrease ? 'increase' : isDecrease ? 'decrease' : isReset ? 'reset' : 'reset'
+          direction: isIncrease ? 'increase' : 'decrease'
         },
         confidence: 0.94,
-        explanation: `${isIncrease ? 'Amplifying' : isDecrease ? 'Attenuating' : 'Resetting'} gravitational constant by factor of ${multiplier}x.`
+        explanation: `${isIncrease ? 'Amplifying' : 'Attenuating'} gravitational constant by factor of ${multiplier}x.`
       };
     }
 
@@ -274,7 +286,7 @@ export class HeuristicLocalAdapter implements AICommandAdapter {
                 : isAll
                   ? 'ALL'
                   : 'PLANET',
-          all: isAll || isAllPlanets || isBlackHoles
+          all: isAll && !isAllPlanets && !isBlackHoles && !isAsteroids
         },
         confidence: 0.92,
         isDestructive: true,
@@ -454,11 +466,12 @@ export class HeuristicLocalAdapter implements AICommandAdapter {
       };
     }
 
-    // 13. PRESET SELECTION ("Load solar system", "Binary stars preset", "Load galaxy", "Chaos galaxy", "Lattice")
+    // 13. PRESET SELECTION ("Load solar system", "Binary stars preset", "Load black hole accretion", "Chaos galaxy", "Lattice")
     if (
       text.includes('preset') ||
       text.includes('solar system') ||
       text.includes('binary') ||
+      text.includes('accretion') ||
       text.includes('galaxy') ||
       text.includes('lattice')
     ) {
