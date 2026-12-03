@@ -229,4 +229,39 @@ describe('GestureClassifier Unit Tests', () => {
     const resultExpand = classifier.classifyTwoHands(f1Moved, f2Moved, 1100);
     expect(resultExpand.classification.type).toBe('TWO_HAND_EXPAND');
   });
+
+  it('detects extended fingers regardless of downward pointing orientation', () => {
+    // Inverted vertical hand pointing downward (tip.y > pip.y > mcp.y > wrist.y)
+    const landmarks: HandLandmarks = Array.from({ length: 21 }, (_, idx) => {
+      if (idx === 0) return { x: 0.5, y: 0.2, z: 0 };
+      return { x: 0.5, y: 0.35, z: 0 };
+    });
+    // Thumb curled near palm
+    landmarks[1] = { x: 0.48, y: 0.24, z: 0 };
+    landmarks[2] = { x: 0.47, y: 0.28, z: 0 };
+    landmarks[3] = { x: 0.48, y: 0.3, z: 0 };
+    landmarks[4] = { x: 0.49, y: 0.32, z: 0 };
+    // Index extended pointing downward
+    landmarks[5] = { x: 0.48, y: 0.4, z: 0 };
+    landmarks[6] = { x: 0.48, y: 0.47, z: 0 };
+    landmarks[7] = { x: 0.48, y: 0.54, z: 0 };
+    landmarks[8] = { x: 0.48, y: 0.61, z: 0 };
+    // Middle/Ring/Pinky curled near MCP
+    landmarks[9] = { x: 0.5, y: 0.4, z: 0 };
+    landmarks[10] = { x: 0.5, y: 0.44, z: 0.05 };
+    landmarks[11] = { x: 0.5, y: 0.38, z: 0.08 };
+    landmarks[12] = { x: 0.5, y: 0.36, z: 0.1 };
+    landmarks[13] = { x: 0.52, y: 0.4, z: 0 };
+    landmarks[14] = { x: 0.52, y: 0.44, z: 0.05 };
+    landmarks[15] = { x: 0.52, y: 0.38, z: 0.08 };
+    landmarks[16] = { x: 0.52, y: 0.36, z: 0.1 };
+    landmarks[17] = { x: 0.54, y: 0.4, z: 0 };
+    landmarks[18] = { x: 0.54, y: 0.44, z: 0.05 };
+    landmarks[19] = { x: 0.54, y: 0.38, z: 0.08 };
+    landmarks[20] = { x: 0.54, y: 0.36, z: 0.1 };
+
+    const features = classifier.extractFeatures(0, landmarks, [], 1000);
+    expect(features.fingers.index.isExtended).toBe(true);
+    expect(classifier.classifySingleHand(features).type).toBe('POINT');
+  });
 });

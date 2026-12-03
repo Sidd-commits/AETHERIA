@@ -18,6 +18,7 @@ export class DebugOverlay {
   private telemetryContainer: HTMLElement | null = null;
   private controlsContainer: HTMLElement | null = null;
   private animFrameId: number | null = null;
+  private lastHudUpdateMs: number = 0;
 
   // Black Hole Param States
   private bhMass: number = 140;
@@ -107,15 +108,17 @@ export class DebugOverlay {
     }
   };
 
-  private bindKeyboardToggle(): void {
-    window.addEventListener('keydown', (e) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+  private onKeyDown = (e: KeyboardEvent): void => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
 
-      if (e.key === 'Escape' && this.isVisible) {
-        this.toggle();
-      }
-    });
+    if (e.key === 'Escape' && this.isVisible) {
+      this.toggle();
+    }
+  };
+
+  private bindKeyboardToggle(): void {
+    window.addEventListener('keydown', this.onKeyDown);
   }
 
   public toggle(): boolean {
@@ -171,15 +174,23 @@ export class DebugOverlay {
 
   private render(): void {
     const telemetry = this.detector.getTelemetry();
-    if (!telemetry || !this.ctx || !this.canvas) return;
+    if (this.ctx && this.canvas) {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      if (telemetry) {
+        this.drawSkeleton(telemetry);
+      }
+    }
 
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-    // Draw Skeletal Landmarks on Fullscreen Canvas (Mirrored for natural camera alignment)
-    this.drawSkeleton(telemetry);
-
-    // Update Telemetry Card HUD
-    this.updateHUD(telemetry);
+    const now = performance.now();
+    if (now - this.lastHudUpdateMs >= 100) {
+      this.lastHudUpdateMs = now;
+      if (telemetry) {
+        this.updateHUD(telemetry);
+      } else if (this.telemetryContainer) {
+        this.telemetryContainer.innerHTML =
+          '<div style="color: #8a99ad; padding: 6px 0;">Awaiting camera / hand tracking telemetry...</div>';
+      }
+    }
   }
 
   private drawSkeleton(telemetry: import('../types/gesture').DebugTelemetry): void {
@@ -455,7 +466,7 @@ export class DebugOverlay {
     if (!this.telemetryContainer) return;
 
     const stateColor = telemetry.trackingState === 'TRACKING' ? '#00f5a0' : '#ffaa00';
-    let handsHtml = '';
+    let handsHtml: string;
 
     if (telemetry.singleHandGestures.length === 0) {
       handsHtml = `<div style="color: #8a99ad; padding: 8px 0;">Searching for hand landmarks...</div>`;
@@ -488,7 +499,7 @@ export class DebugOverlay {
             <div style="font-size: 10px; color: #8a99ad; display: flex; justify-content: space-between;">
               <span>Fingers: <b>${h.extendedCount}/5</b></span>
               <span>Pinch: <b>${Math.round(h.pinchDist * 100) / 100}</b></span>
-              <span>Curl: <b>${Math.round(h.features.averageFingerCurl * 100)}%</b></span>
+              <span>Curl: <b>${Math.round((h.features?.averageFingerCurl ?? 0) * 100)}%</b></span>
             </div>
           </div>
         `;
@@ -536,6 +547,7 @@ export class DebugOverlay {
 
   public dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('keydown', this.onKeyDown);
     this.stopRenderLoop();
     if (this.container && this.container.parentNode) {
       this.container.parentNode.removeChild(this.container);

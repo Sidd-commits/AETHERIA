@@ -98,10 +98,10 @@ export class PerformanceMonitor {
         <div class="perf-metric-box">
           <div class="perf-box-top">
             <span class="perf-box-label">PARTICLE DENSITY</span>
-            <span id="perf-quality-badge" class="perf-tag cyan">HIGH (10K)</span>
+            <span id="perf-quality-badge" class="perf-tag cyan">HIGH (12K)</span>
           </div>
           <div class="perf-box-val-row">
-            <span id="perf-particles-val" class="perf-box-val">10,000</span>
+            <span id="perf-particles-val" class="perf-box-val">12,000</span>
             <span class="perf-box-unit">pts</span>
           </div>
         </div>
@@ -147,10 +147,10 @@ export class PerformanceMonitor {
         <div class="perf-quality-label">⚡ Adaptive Dynamic Quality Presets:</div>
         <div class="perf-preset-buttons">
           <button class="perf-preset-btn active" data-preset="AUTO">Auto</button>
-          <button class="perf-preset-btn" data-preset="ULTRA">Ultra 15k</button>
-          <button class="perf-preset-btn" data-preset="HIGH">High 10k</button>
-          <button class="perf-preset-btn" data-preset="MEDIUM">Med 6.5k</button>
-          <button class="perf-preset-btn" data-preset="LOW">Low 3.5k</button>
+          <button class="perf-preset-btn" data-preset="ULTRA">Ultra 20k</button>
+          <button class="perf-preset-btn" data-preset="HIGH">High 12k</button>
+          <button class="perf-preset-btn" data-preset="MEDIUM">Med 7.5k</button>
+          <button class="perf-preset-btn" data-preset="LOW">Low 4k</button>
         </div>
       </div>
     `;

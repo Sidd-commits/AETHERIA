@@ -26,6 +26,7 @@ export interface GuardianRecommendation {
   text: string;
   suggestedActionName?: string;
   suggestedActionCommand?: string; // e.g. "ALIGN_ORBITS" or "SEED_ORGANISMS"
+  suggestedActionPayload?: Record<string, any>;
 }
 
 /**

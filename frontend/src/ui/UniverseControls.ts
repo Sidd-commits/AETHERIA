@@ -293,8 +293,10 @@ export class UniverseControls {
 
     this.commandBus.on('TOGGLE_PAUSE', (cmd) => {
       this.isPaused = cmd.payload?.paused !== undefined ? cmd.payload.paused : !this.isPaused;
+      const pauseBtn = document.getElementById('btn-uni-pause');
       const icon = document.getElementById('uni-pause-icon');
       const text = document.getElementById('uni-pause-text');
+      pauseBtn?.classList.toggle('active-glow', this.isPaused);
       if (icon && text) {
         icon.innerText = this.isPaused ? '▶️' : '⏸️';
         text.innerText = this.isPaused ? 'Resume' : 'Pause';
@@ -316,6 +318,10 @@ export class UniverseControls {
       if (presetSelect) {
         presetSelect.value = cmd.payload.preset;
       }
+      const slider = document.getElementById('slider-uni-gravity') as HTMLInputElement | null;
+      const valEl = document.getElementById('uni-gravity-val');
+      if (slider) slider.value = '1.0';
+      if (valEl) valEl.textContent = '1.0×';
     });
   }
 

@@ -27,6 +27,8 @@ export class HandTracker {
   private visionProcessingTimeMs: number = 0;
   private lastLandmarks: HandLandmarks[] = [];
   private frameLoopId: number | null = null;
+  private isInitializing: boolean = false;
+  private sessionToken: number = 0;
 
   constructor(
     videoElement: HTMLVideoElement,
@@ -93,6 +95,11 @@ export class HandTracker {
   }
 
   public async initialize(): Promise<void> {
+    if (this.isInitializing || this.isTracking) return;
+    this.isInitializing = true;
+    const token = ++this.sessionToken;
+    let acquiredStream: MediaStream | null = null;
+
     try {
       this.commandBus.dispatch(
         'SET_TRACKING_STATUS',
@@ -118,9 +125,22 @@ export class HandTracker {
         },
         audio: false
       });
+      acquiredStream = stream;
+
+      if (token !== this.sessionToken) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
 
       this.videoElement.srcObject = stream;
       await this.videoElement.play();
+
+      if (token !== this.sessionToken) {
+        stream.getTracks().forEach((t) => t.stop());
+        this.videoElement.srcObject = null;
+        return;
+      }
+
       this.isTracking = true;
 
       this.commandBus.dispatch(
@@ -143,7 +163,10 @@ export class HandTracker {
 
       // 2. Initialize MediaPipe Hands
       const handsReady = await this.waitForMediaPipe();
+      if (token !== this.sessionToken || !this.isTracking) return;
+
       if (handsReady && window.Hands) {
+        this.handsInstance?.close?.();
         this.handsInstance = new window.Hands({
           locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
         });
@@ -174,6 +197,11 @@ export class HandTracker {
       // 3. Start high-performance frame processing loop
       this.startFrameLoop();
     } catch (err: any) {
+      if (acquiredStream) {
+        acquiredStream.getTracks().forEach((t) => t.stop());
+        this.videoElement.srcObject = null;
+      }
+      this.isTracking = false;
       console.warn('HandTracker initialization note (fallback to mouse):', err);
       const isPermissionDenied =
         err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
@@ -199,6 +227,8 @@ export class HandTracker {
         },
         'SYSTEM'
       );
+    } finally {
+      this.isInitializing = false;
     }
   }
 
@@ -235,8 +265,9 @@ export class HandTracker {
   }
 
   private startFrameLoop(): void {
-    const processFrame = async () => {
+    const processFrame = () => {
       if (!this.isTracking) return;
+      this.frameLoopId = requestAnimationFrame(processFrame);
 
       if (this.videoElement.readyState >= 2) {
         const targetW = this.videoElement.videoWidth || 320;
@@ -249,26 +280,27 @@ export class HandTracker {
           this.drawHandPip(this.lastLandmarks);
         }
 
-        // Send frame to MediaPipe Hands if available (~30 FPS inference throttle)
+        // Non-blocking inference dispatch (~30 FPS) so PiP rendering never stalls behind WASM send()
         const now = performance.now();
         if (this.handsInstance && !this.isProcessingFrame && now - this.lastInferenceTime >= 33.0) {
           this.isProcessingFrame = true;
           this.lastInferenceTime = now;
           const t0 = performance.now();
-          try {
-            await this.handsInstance.send({ image: this.videoElement });
-          } catch {
-            // Frame skip
-          } finally {
-            this.visionProcessingTimeMs = performance.now() - t0;
-            this.isProcessingFrame = false;
-          }
+          Promise.resolve(this.handsInstance.send({ image: this.videoElement }))
+            .catch(() => {
+              // Frame skip
+            })
+            .finally(() => {
+              this.visionProcessingTimeMs = performance.now() - t0;
+              this.isProcessingFrame = false;
+            });
         }
       }
-
-      this.frameLoopId = requestAnimationFrame(processFrame);
     };
 
+    if (this.frameLoopId !== null) {
+      cancelAnimationFrame(this.frameLoopId);
+    }
     this.frameLoopId = requestAnimationFrame(processFrame);
   }
 
@@ -364,12 +396,20 @@ export class HandTracker {
   }
 
   public stop(): void {
+    this.sessionToken++;
     this.isTracking = false;
+    this.isProcessingFrame = false;
     this.lastLandmarks = [];
     if (this.frameLoopId !== null) {
       cancelAnimationFrame(this.frameLoopId);
       this.frameLoopId = null;
     }
+    try {
+      this.handsInstance?.close?.();
+    } catch {
+      // ignore
+    }
+    this.handsInstance = null;
     const stream = this.videoElement.srcObject as MediaStream | null;
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());

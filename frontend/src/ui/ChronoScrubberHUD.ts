@@ -16,6 +16,7 @@ export class ChronoScrubberHUD {
   private replayBtn: HTMLButtonElement | null = null;
   private isUserScrubbing: boolean = false;
   private lastRenderedOffset: string = '';
+  private lastRenderedMode: string = '';
 
   constructor(commandBus: CommandBus = CommandBus.getInstance()) {
     this.commandBus = commandBus;
@@ -142,6 +143,14 @@ export class ChronoScrubberHUD {
       this.isUserScrubbing = false;
     });
 
+    this.sliderEl?.addEventListener('pointerup', () => {
+      this.isUserScrubbing = false;
+    });
+
+    this.sliderEl?.addEventListener('blur', () => {
+      this.isUserScrubbing = false;
+    });
+
     // 2. Rewind Toggle Button
     this.rewindBtn?.addEventListener('click', () => {
       this.commandBus.dispatch('CHRONO_SET_MODE', { mode: 'REVERSE' }, 'UI');
@@ -161,6 +170,7 @@ export class ChronoScrubberHUD {
 
     // 5. Live Button
     this.liveBtn?.addEventListener('click', () => {
+      this.isUserScrubbing = false;
       this.commandBus.dispatch('CHRONO_RESUME_LIVE', undefined, 'UI');
       if (this.sliderEl) this.sliderEl.value = '1000';
     });
@@ -200,8 +210,9 @@ export class ChronoScrubberHUD {
 
     // Update Live / Scrubbing styles and readout
     if (chrono.isLive) {
-      if (this.lastRenderedOffset !== 'LIVE') {
+      if (this.lastRenderedOffset !== 'LIVE' || this.lastRenderedMode !== chrono.mode) {
         this.lastRenderedOffset = 'LIVE';
+        this.lastRenderedMode = chrono.mode;
         if (this.readoutEl) {
           this.readoutEl.textContent = 'LIVE';
           this.readoutEl.style.color = '#00f5a0';
@@ -219,8 +230,9 @@ export class ChronoScrubberHUD {
       }
     } else {
       const offsetStr = `${chrono.timeOffsetSec.toFixed(2)}s`;
-      if (this.lastRenderedOffset !== offsetStr) {
+      if (this.lastRenderedOffset !== offsetStr || this.lastRenderedMode !== chrono.mode) {
         this.lastRenderedOffset = offsetStr;
+        this.lastRenderedMode = chrono.mode;
         if (this.readoutEl) {
           this.readoutEl.textContent = offsetStr;
           this.readoutEl.style.color = chrono.mode === 'REVERSE' ? '#ff0844' : '#fee140';

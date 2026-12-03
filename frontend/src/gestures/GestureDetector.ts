@@ -81,21 +81,22 @@ export class GestureDetector {
       this.fpsTimer = now;
     }
 
-    const handCount = rawHands.length;
+    const validHands = rawHands.filter((h) => Array.isArray(h) && h.length >= 21);
+    const handCount = validHands.length;
     const smoothedHandsList: HandLandmarks[] = [];
     const processedFeaturesList: HandFeatures[] = [];
     const telemetryGestures: DebugTelemetry['singleHandGestures'] = [];
 
     if (handCount === 0) {
       this.handleAllHandsLost(now);
-      this.updateTelemetry(now, 'SEARCHING', 0, [], undefined, rawHands, []);
+      this.updateTelemetry(now, 'SEARCHING', 0, [], undefined, validHands, []);
       this.lastLatencyMs = performance.now() - startTime;
       return;
     }
 
     // 1. Process Individual Hands
     for (let i = 0; i < handCount; i++) {
-      const raw = rawHands[i];
+      const raw = validHands[i];
       const smoothed = this.smoother.smoothLandmarks(i, raw, dt);
       smoothedHandsList.push(smoothed);
 
@@ -123,14 +124,18 @@ export class GestureDetector {
         now
       );
 
-      // Update Hand Lifecycle State Machine
-      this.updateSingleHandLifecycle(
-        i,
-        stabilized.dominantGesture,
-        stabilized.confidence,
-        features,
-        now
-      );
+      // Only drive single-hand lifecycle when 1 hand is active; prevent colliding transforms/palettes during 2-hand scaling
+      if (handCount === 1) {
+        this.updateSingleHandLifecycle(
+          i,
+          stabilized.dominantGesture,
+          stabilized.confidence,
+          features,
+          now
+        );
+      } else {
+        this.terminateSingleHand(i, now, false);
+      }
 
       telemetryGestures.push({
         handIndex: i,
@@ -236,6 +241,22 @@ export class GestureDetector {
           sceneRotation: sceneRot
         }
       });
+
+      if (gesture !== 'NONE') {
+        this.eventBus.dispatch({
+          type: gesture,
+          lifecycle: 'TRIGGER',
+          confidence,
+          handIndex,
+          timestamp: now,
+          duration: 0,
+          features,
+          continuousParams: {
+            scenePosition: { x: sceneX, y: sceneY, z: sceneZ },
+            sceneRotation: sceneRot
+          }
+        });
+      }
       return;
     }
 
@@ -277,20 +298,22 @@ export class GestureDetector {
         }
       });
 
-      // Discrete Action Trigger
-      this.eventBus.dispatch({
-        type: gesture,
-        lifecycle: 'TRIGGER',
-        confidence,
-        handIndex,
-        timestamp: now,
-        duration: 0,
-        features,
-        continuousParams: {
-          scenePosition: { x: sceneX, y: sceneY, z: sceneZ },
-          sceneRotation: sceneRot
-        }
-      });
+      // Discrete Action Trigger (never trigger for 'NONE')
+      if (gesture !== 'NONE') {
+        this.eventBus.dispatch({
+          type: gesture,
+          lifecycle: 'TRIGGER',
+          confidence,
+          handIndex,
+          timestamp: now,
+          duration: 0,
+          features,
+          continuousParams: {
+            scenePosition: { x: sceneX, y: sceneY, z: sceneZ },
+            sceneRotation: sceneRot
+          }
+        });
+      }
     } else {
       // Gesture continuation: Dispatch UPDATE
       const duration = now - state.startTime;
@@ -331,7 +354,7 @@ export class GestureDetector {
       GESTURE_CONFIG.maxScale
     );
 
-    const midX = (features.midpoint.x - 0.5) * GESTURE_CONFIG.twoHandMidpointScaleX;
+    const midX = (1 - features.midpoint.x - 0.5) * GESTURE_CONFIG.twoHandMidpointScaleX;
     const midY = -(features.midpoint.y - 0.5) * GESTURE_CONFIG.twoHandMidpointScaleY;
 
     if (!this.activeTwoHand) {
@@ -403,7 +426,7 @@ export class GestureDetector {
     }
   }
 
-  private terminateSingleHand(handIndex: number, now: number): void {
+  private terminateSingleHand(handIndex: number, now: number, resetHistory: boolean = true): void {
     const state = this.activeHands.get(handIndex);
     if (state) {
       this.eventBus.dispatch({
@@ -416,7 +439,10 @@ export class GestureDetector {
         features: state.features || undefined
       });
       this.activeHands.delete(handIndex);
-      this.smoother.resetHand(handIndex);
+      if (resetHistory) {
+        this.smoother.resetHand(handIndex);
+        this.classifier.resetHand(handIndex);
+      }
     }
   }
 
@@ -431,6 +457,7 @@ export class GestureDetector {
         duration: now - this.activeTwoHand.startTime
       });
       this.activeTwoHand = null;
+      this.classifier.resetTwoHand();
     }
   }
 

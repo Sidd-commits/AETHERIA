@@ -19,6 +19,7 @@ export class WorldGenStudio {
   private parser: UniverseConfigParser;
   private backendClient: BackendApiClient;
   private backendPresets: BackendPreset[] = [];
+  private activeVoiceUnsubscribe: (() => void) | null = null;
 
   // State
   public currentStep: 1 | 2 | 3 = 1;
@@ -801,6 +802,8 @@ export class WorldGenStudio {
         );
         return;
       }
+      this.cleanupVoiceDictation();
+      this.aiManager.setSuspendVoiceCommands(true);
       this.commandBus.dispatch(
         'SHOW_TOAST',
         {
@@ -809,14 +812,19 @@ export class WorldGenStudio {
         },
         'VOICE_AI'
       );
-      const unsubscribe = speech.addCallbacks({
+      this.activeVoiceUnsubscribe = speech.addCallbacks({
         onFinal: (transcript: string) => {
           this.promptInput.value = transcript;
           this.promptText = transcript;
           this.updateCharCount();
           this.runSynthesis(transcript, true);
-          speech.stop();
-          unsubscribe();
+          this.cleanupVoiceDictation();
+        },
+        onError: () => {
+          this.cleanupVoiceDictation();
+        },
+        onEnd: () => {
+          this.cleanupVoiceDictation();
         }
       });
       speech.start();
@@ -930,9 +938,21 @@ export class WorldGenStudio {
     this.synthesizeBtn.innerHTML = `<span>⏳ Synthesizing...</span>`;
 
     try {
-      const validation = await this.parser.parseDescription(promptText);
-      this.currentValidation = validation;
+      let validation: WorldGenValidationResult | null = null;
 
+      // Prefer backend /api/worldgen/generate when user interactively synthesizes (supports server-side OpenAI keys cleanly)
+      if (advanceToStep2 && promptText.trim().length > 0) {
+        const backendConfig = await this.backendClient.generateWorldConfig(promptText);
+        if (backendConfig) {
+          validation = WorldGenValidator.validate({ ...backendConfig, prompt: promptText });
+        }
+      }
+
+      if (!validation) {
+        validation = await this.parser.parseDescription(promptText);
+      }
+
+      this.currentValidation = validation;
       this.renderConfiguration(validation);
 
       if (advanceToStep2) {
@@ -1021,7 +1041,7 @@ export class WorldGenStudio {
           <div class="wg-tel-label">Black Holes</div>
         </div>
         <div class="wg-tel-item">
-          <div class="wg-tel-val">10,000+</div>
+          <div class="wg-tel-val">20,000 Max</div>
           <div class="wg-tel-label">Particles</div>
         </div>
         <div class="wg-tel-item">
@@ -1078,7 +1098,17 @@ export class WorldGenStudio {
     document.getElementById('btn-toggle-worldgen')?.classList.add('active-glow');
   }
 
+  private cleanupVoiceDictation(): void {
+    if (this.activeVoiceUnsubscribe) {
+      this.activeVoiceUnsubscribe();
+      this.activeVoiceUnsubscribe = null;
+      this.aiManager.getSpeechEngine().stop();
+    }
+    this.aiManager.setSuspendVoiceCommands(false);
+  }
+
   public hide(): void {
+    this.cleanupVoiceDictation();
     this.isVisible = false;
     this.container.style.display = 'none';
     document.getElementById('btn-toggle-worldgen')?.classList.remove('active-glow');

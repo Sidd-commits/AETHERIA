@@ -133,7 +133,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 32px;
+  padding: 18px 24px;
 }
 
 .interactive {
@@ -146,14 +146,14 @@ body {
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
 }
 
 .brand-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
@@ -161,32 +161,41 @@ body {
 .header-nav-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   background: var(--panel-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--panel-border);
   border-radius: 40px;
-  padding: 5px 8px;
+  padding: 4px 6px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  scrollbar-width: none;
+}
+
+.header-nav-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-btn {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 20px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.02em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-btn:hover {
@@ -205,12 +214,13 @@ body {
 
 .brand-title {
   font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   color: #ffffff;
   text-transform: uppercase;
   text-shadow: 0 2px 20px rgba(255, 255, 255, 0.25);
+  line-height: 1.1;
 }
 
 .brand-subtitle {
@@ -258,8 +268,9 @@ body {
 /* Live HUD Stats Pill Box */
 .hud-pills {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .glass-pill {
@@ -267,17 +278,18 @@ body {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--panel-border);
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: 30px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--text-main);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   transition: all 0.25s ease;
+  white-space: nowrap;
 }
 
 .glass-pill:hover {
@@ -529,7 +541,10 @@ body {
   display: none;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1120px) {
+  .header-panel {
+    flex-wrap: wrap;
+  }
   .universe-controls-panel,
   .chrono-scrubber-panel {
     max-width: calc(100vw - 32px);

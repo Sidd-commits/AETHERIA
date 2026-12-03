@@ -209,9 +209,8 @@ export class GestureClassifier {
     const pipDistWrist = distance3D(pip, wrist) / palmScale;
     const tipDistPalm = distance3D(tip, palmCentroid) / palmScale;
 
-    // Extension heuristics
-    const isExtended =
-      tipDistWrist > pipDistWrist * 1.08 && cosAngle > 0.45 && tip.y < pip.y + 0.04;
+    // Orientation-invariant extension heuristic (supports pointing up, sideways, or downward)
+    const isExtended = tipDistWrist > pipDistWrist * 1.08 && cosAngle > 0.45;
     const extensionRatio = clamp((tipDistWrist - pipDistWrist * 0.9) / 0.7, 0.0, 1.0);
 
     return {
@@ -420,8 +419,18 @@ export class GestureClassifier {
       };
     }
 
-    // 6. THREE_FINGERS Gesture (Index + Middle + Ring extended, Pinky curled)
+    // 6. CIRCULAR_MOTION Gesture (Active circular trajectory with open/relaxed hand)
+    if (isCircularMotion && extendedFingerCount >= 3) {
+      return {
+        type: 'CIRCULAR_MOTION',
+        confidence: circularConfidence,
+        handIndex: features.handIndex
+      };
+    }
+
+    // 7. THREE_FINGERS Gesture (Index + Middle + Ring extended, Thumb & Pinky curled)
     if (
+      !fingers.thumb.isExtended &&
       fingers.index.isExtended &&
       fingers.middle.isExtended &&
       fingers.ring.isExtended &&
@@ -438,15 +447,6 @@ export class GestureClassifier {
       return {
         type: 'THREE_FINGERS',
         confidence: threeConfidence,
-        handIndex: features.handIndex
-      };
-    }
-
-    // 7. CIRCULAR_MOTION Gesture (Active circular trajectory with open/relaxed hand)
-    if (isCircularMotion && extendedFingerCount >= 3) {
-      return {
-        type: 'CIRCULAR_MOTION',
-        confidence: circularConfidence,
         handIndex: features.handIndex
       };
     }
@@ -506,8 +506,8 @@ export class GestureClassifier {
       relativeTilt
     };
 
-    let gesture: SemanticGestureType = 'NONE';
-    let confidence = 0.5;
+    let gesture: SemanticGestureType;
+    let confidence: number;
 
     // Fast expansion
     if (radialVelocity > 0.15) {
@@ -529,6 +529,15 @@ export class GestureClassifier {
         isTwoHand: true
       }
     };
+  }
+
+  public resetHand(handIndex: number): void {
+    this.prevCentroids.delete(handIndex);
+    this.prevCurlAverages.delete(handIndex);
+  }
+
+  public resetTwoHand(): void {
+    this.prevInterHandDistance = null;
   }
 
   public reset(): void {

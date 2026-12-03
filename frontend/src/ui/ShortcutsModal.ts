@@ -91,6 +91,99 @@ export class ShortcutsModal {
     const style = document.createElement('style');
     style.id = styleId;
     style.textContent = `
+      #shortcuts-guide-modal.world-gen-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        color: #e2e8f0;
+      }
+      #shortcuts-guide-modal .world-gen-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(4, 7, 18, 0.82);
+        backdrop-filter: blur(12px);
+      }
+      #shortcuts-guide-modal .world-gen-dialog {
+        position: relative;
+        max-width: 95vw;
+        max-height: 90vh;
+        background: rgba(13, 19, 36, 0.94);
+        border: 1px solid rgba(0, 242, 254, 0.28);
+        border-radius: 18px;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), 0 0 40px rgba(0, 242, 254, 0.12);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #shortcuts-guide-modal .world-gen-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 24px;
+        background: rgba(10, 15, 29, 0.9);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      #shortcuts-guide-modal .world-gen-title-group {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      #shortcuts-guide-modal .world-gen-logo {
+        font-size: 28px;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(0, 242, 254, 0.2), rgba(107, 17, 255, 0.25));
+        border: 1px solid rgba(0, 242, 254, 0.4);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #shortcuts-guide-modal .world-gen-title {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 700;
+        background: linear-gradient(90deg, #00f2fe, #fff, #9b51e0);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      #shortcuts-guide-modal .world-gen-subtitle {
+        font-size: 0.75rem;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+      #shortcuts-guide-modal .wg-close-btn {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #94a3b8;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      #shortcuts-guide-modal .wg-close-btn:hover {
+        background: rgba(255, 88, 88, 0.25);
+        border-color: #ff5858;
+        color: #fff;
+      }
+      #shortcuts-guide-modal .world-gen-body {
+        padding: 20px 24px;
+        overflow-y: auto;
+        flex: 1;
+      }
+      #shortcuts-guide-modal .wg-json-inspector {
+        background: rgba(6, 10, 22, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+      }
       .shortcut-list {
         display: flex;
         flex-direction: column;

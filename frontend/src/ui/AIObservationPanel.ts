@@ -499,7 +499,7 @@ export class AIObservationPanel {
             <b style="color: #ffffff;">${escapeHtml(rec.title)}</b>
             <div style="font-size: 10px; color: #8a99ad;">${escapeHtml(rec.text)}</div>
           </div>
-          ${rec.suggestedActionCommand ? `<button class="aether-apply-btn" data-action="${escapeHtml(rec.suggestedActionCommand)}">${escapeHtml(rec.suggestedActionName || 'Apply')}</button>` : ''}
+          ${rec.suggestedActionCommand ? `<button class="aether-apply-btn" data-rec-id="${escapeHtml(rec.id)}" data-action="${escapeHtml(rec.suggestedActionCommand)}">${escapeHtml(rec.suggestedActionName || 'Apply')}</button>` : ''}
         </div>
       `
       )
@@ -509,13 +509,16 @@ export class AIObservationPanel {
     const recButtons = this.recommendationsListEl.querySelectorAll('.aether-apply-btn');
     recButtons.forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        const action = (e.currentTarget as HTMLElement).dataset.action;
+        const el = e.currentTarget as HTMLElement;
+        const action = el.dataset.action;
+        const recId = el.dataset.recId;
+        const rec = telemetry.recommendations.find((r) => r.id === recId);
         if (action) {
-          this.commandBus.dispatch(action as any, undefined, 'VOICE_AI');
+          this.commandBus.dispatch(action as any, rec?.suggestedActionPayload, 'VOICE_AI');
           this.commandBus.dispatch(
             'SHOW_TOAST',
             {
-              message: `✨ Applied Guardian Recommendation: ${action}`,
+              message: `✨ Applied Guardian Recommendation: ${rec?.title || action}`,
               icon: '👁️'
             },
             'VOICE_AI'

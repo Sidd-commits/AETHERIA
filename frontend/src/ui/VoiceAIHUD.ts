@@ -398,6 +398,7 @@ export class VoiceAIHUD {
       case 'REASONING':
         this.statusBadge.textContent = '🧠 REASONING & VALIDATING...';
         this.statusBadge.style.color = '#c084fc';
+        this.confirmModalEl.style.display = 'none';
         if (details?.transcript) {
           this.transcriptEl.textContent = `"${details.transcript}"`;
           this.transcriptEl.style.color = '#ffffff';
@@ -429,6 +430,7 @@ export class VoiceAIHUD {
       case 'ERROR':
         this.statusBadge.textContent = '❌ ERROR';
         this.statusBadge.style.color = '#ff5e62';
+        this.confirmModalEl.style.display = 'none';
         if (details?.error) {
           this.transcriptEl.textContent = details.error;
           this.transcriptEl.style.color = '#ff5e62';

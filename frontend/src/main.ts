@@ -334,6 +334,8 @@ export class AetheriaApp {
     // Orbital Trajectories & Spacetime Curvature Commands
     this.commandBus.on('TOGGLE_ORBITAL_TRAJECTORIES', () => {
       const active = this.universeEngine.toggleOrbitalTrajectories();
+      document.getElementById('btn-toggle-orbits')?.classList.toggle('active-glow', active);
+      document.getElementById('btn-hud-toggle-orbits')?.classList.toggle('active-glow', active);
       this.commandBus.dispatch(
         'SHOW_TOAST',
         {
@@ -346,6 +348,8 @@ export class AetheriaApp {
 
     this.commandBus.on('TOGGLE_SPACETIME_GRID', () => {
       const active = this.universeEngine.toggleSpacetimeGrid();
+      document.getElementById('btn-toggle-grid')?.classList.toggle('active-glow', active);
+      document.getElementById('btn-hud-toggle-grid')?.classList.toggle('active-glow', active);
       this.commandBus.dispatch(
         'SHOW_TOAST',
         {
@@ -479,9 +483,30 @@ export class AetheriaApp {
   }
 }
 
+// Defensively unregister any foreign Service Workers left over from other localhost projects
+function clearForeignServiceWorkers(): void {
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          for (const registration of registrations) {
+            void registration.unregister();
+          }
+        })
+        .catch(() => {
+          // Ignore environments without active service worker support
+        });
+    }
+  } catch {
+    // Non-fatal guard
+  }
+}
+
 // Bootstrap application safely regardless of DOM load timing
 function bootstrap(): void {
   try {
+    clearForeignServiceWorkers();
     logger.info('Initializing AETHERIA Universe Engine & Systems...');
     const app = new AetheriaApp();
     app.start();

@@ -183,7 +183,7 @@ export class CelestialInspectorHUD {
       (e) => !e.isDead && (e.type === 'STAR' || e.type === 'BLACK_HOLE')
     );
 
-    let trajectoriesHtml = '';
+    let trajectoriesHtml: string;
     if (trajectories.length > 0) {
       if (!this.selectedEntityId || !trajectories.some((t) => t.entityId === this.selectedEntityId)) {
         this.selectedEntityId = trajectories[0].entityId;

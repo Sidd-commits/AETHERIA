@@ -5,9 +5,9 @@
 ### Deterministic Procedural Universe Simulation & Spatial Hand-Tracking Engine
 
 [![CI Pipeline](https://github.com/Sidd-commits/AETHERIA/actions/workflows/ci.yml/badge.svg)](https://github.com/Sidd-commits/AETHERIA/actions/workflows/ci.yml)
-[![TypeScript Strict](https://img.shields.io/badge/TypeScript-5.3%20Strict-blue?logo=typescript)](https://www.typescriptlang.org/)
-[![Vitest Tests](https://img.shields.io/badge/Tests-97%20Passed-brightgreen?logo=vitest)](https://vitest.dev/)
-[![Code Quality](https://img.shields.io/badge/ESLint%209-Passing-4B32C3?logo=eslint)](https://eslint.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-6.0%20Strict-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Vitest Tests](https://img.shields.io/badge/Tests-109%20Passed-brightgreen?logo=vitest)](https://vitest.dev/)
+[![Code Quality](https://img.shields.io/badge/ESLint%2010-Passing-4B32C3?logo=eslint)](https://eslint.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?logo=docker)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -27,7 +27,7 @@
 ```
                        ┌───────────────────────────────┐
                        │       AETHERIA UNIVERSE       │
-                       │   16,000+ Cosmic Particles    │
+                       │   20,000+ Cosmic Particles    │
                        └───────────────┬───────────────┘
                                        │
         ┌──────────────────────────────┼──────────────────────────────┐
@@ -38,7 +38,7 @@
  Exponential Moving Average    Living Particle Ecosystem      Strict Schema Sandbox Gate
 ```
 
-- **Extreme Performance**: Interactive **60+ FPS with 10,000 to 16,000+ active particles** on mid-range consumer laptops.
+- **Extreme Performance**: Interactive **60+ FPS with 12,000 to 20,000+ active particles** on mid-range consumer laptops.
 - **Pure-Math Simulation Kernel**: Physics, collisions, and ecosystems execute in a deterministic fixed-timestep loop ($\Delta t = 1/60\text{s}$) completely decoupled from WebGL/Three.js.
 - **Zero-Allocation Runtime**: Static typed array memory pools (`Float32Array`, `Int32Array`) completely eliminate per-frame garbage collection pauses.
 - **Spatial Hash Grid Partitioning**: Neighborhood searches run in **$O(1)$ time ($4.47\ \mu\text{s}$ per query)**, replacing quadratic $O(N^2)$ collision checks.
@@ -62,11 +62,11 @@ npm install
 npm run dev
 
 # Or start individually:
-# npm run dev:frontend   (Vite UI at http://localhost:3000)
+# npm run dev:frontend   (Vite UI at http://localhost:3003)
 # npm run dev:backend    (Express API at http://localhost:5000)
 ```
 
-Open your browser at `http://localhost:3000/`. Allow webcam permissions for hand gesture control, or use mouse and keyboard fallbacks.
+Open your browser at `http://localhost:3003/`. Allow webcam permissions for hand gesture control, or use mouse and keyboard fallbacks.
 
 ### Quick Keyboard & Gesture Shortcuts
 
@@ -109,7 +109,7 @@ AETHERIA bridges real-time astrophysics simulation, spatial computing, and artif
 - **Supernova Detonations**: Compressional shockwave physics that ionize surrounding matter and propel high-velocity cosmic dust.
 - **Keplerian Orbital Trajectory Projection**: Real-time forward propagation and rendering of 64-point analytical orbital ellipses, calculating semi-major axis $a$, eccentricity $e$, orbital period $T$, and escape velocity $v_{\text{esc}}$.
 - **Spacetime Curvature Grid**: Real-time 3D gravitational potential deformation lattice ($\Delta y \propto -\sum \frac{GM}{r}$) visualizing general relativity, gravitational funnels under black holes, and wave ripples.
-- **Dual Physics Integrators**: Switch seamlessly between **High-Throughput Semi-Implicit Euler** (for 16,000+ particle performance) and **Symplectic Velocity-Verlet** (for exact energy and angular momentum conservation in multi-body orbital dynamics).
+- **Dual Physics Integrators**: Switch seamlessly between **High-Throughput Semi-Implicit Euler** (for 20,000+ particle performance) and **Symplectic Velocity-Verlet** (for exact energy and angular momentum conservation in multi-body orbital dynamics).
 
 ### ⏳ ChronoWarp Reversible Deterministic Time-Scrubbing & Event Replay Engine
 
@@ -154,7 +154,7 @@ flowchart TB
         CollisionSys["CollisionSystem"]
         EcosystemSys["EcosystemSystem"]
         SpatialHash["SpatialHashGrid (3D O(1))"]
-        ParticleSys["ParticleSystem (16k Buffer)"]
+        ParticleSys["ParticleSystem (20k Buffer)"]
         DestructionSys["DestructionSystem"]
         FormationSys["FormationSystem"]
     end
@@ -299,14 +299,14 @@ Conducted on a mid-range consumer laptop (Intel Core i7-11800H / Ryzen 7 5800H, 
 
 ## 11. Tech Stack
 
-- **Core Runtime**: TypeScript 5.3 (Strict Mode), JavaScript ES2022
-- **3D Visualization**: Three.js (WebGL, Custom BufferGeometry Shaders)
+- **Core Runtime**: TypeScript 6.0 (Strict Mode), Node.js 22 LTS, JavaScript ES2022
+- **Frontend & 3D Visualization**: Three.js r187 (WebGL, Custom BufferGeometry), Vite 8.4 (Rolldown)
+- **Backend API Service**: Express 5.3, CORS 2.8, dotenv 18.0
 - **Computer Vision**: Google MediaPipe Hands (21 3D Landmark Rigging)
-- **Testing**: Vitest 2.1, jsdom, V8 Coverage Engine
-- **Code Quality**: ESLint 9+ Flat Config, Prettier, TypeScript-ESLint
-- **Validation**: Zod 3.22 (Environment & Schema Validation)
-- **Build & Bundling**: Vite 5.4 (ESNext, Source Maps, Tree Shaking)
-- **Containerization**: Docker (Multi-Stage Build), Nginx Alpine, Docker Compose
+- **Testing**: Vitest 5.1, Supertest 7.3, jsdom 29, V8 Coverage Engine
+- **Code Quality**: ESLint 10 Flat Config, Prettier, TypeScript-ESLint
+- **Validation**: Zod 4.6 (Environment & API Schema Validation)
+- **Deployment & Containers**: Vercel Serverless Functions (`vercel.json`), Docker (Multi-Stage Node 22 Alpine), Nginx Alpine
 - **Continuous Integration**: GitHub Actions CI Matrix
 
 ---
@@ -315,7 +315,7 @@ Conducted on a mid-range consumer laptop (Intel Core i7-11800H / Ryzen 7 5800H, 
 
 ### Prerequisites
 
-- **Node.js**: `v20.x` or higher
+- **Node.js**: `v22.12.0` or higher
 - **npm**: `v10.x` or higher
 
 ### Local Development Setup
@@ -362,7 +362,7 @@ Configuration options can be customized via `.env` or environment variables:
 
 ## 14. Testing & Verification
 
-AETHERIA includes a comprehensive 78-test deterministic test suite powered by **Vitest**:
+AETHERIA includes a comprehensive 109-test deterministic test suite powered by **Vitest**:
 
 ```bash
 # Run all unit and integration tests across frontend and backend
@@ -447,16 +447,20 @@ AETHERIA/
 │   ├── Dockerfile                     # Multi-stage production container build
 │   └── package.json                   # Backend dependencies & scripts
 │
+├── api/                               # Vercel Serverless Function entrypoint (`createApp()`)
+│   └── index.ts
+│
 ├── docker/                            # Production Container Orchestration
 │   ├── docker-compose.yml             # Orchestration (frontend:8080, backend:5000)
 │   └── .dockerignore                  # Docker build exclusions
 │
 ├── .github/workflows/ci.yml           # GitHub Actions CI matrix for frontend & backend
+├── vercel.json                        # Full-stack Vercel SPA + serverless routing configuration
+├── .vercelignore                      # Deployment context exclusions
 ├── .gitignore                         # Strict exclusion rules (zero secrets, private references ignored)
 ├── LICENSE                            # MIT License
 ├── README.md                          # Public repository documentation
 └── package.json                       # Lightweight root workspace runner
-```
 ```
 
 ---
