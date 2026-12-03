@@ -12,6 +12,7 @@ const POINTS_PER_TRAJECTORY = 64;
 export class OrbitalTrajectorySystem {
   private trajectories: TrajectoryPath[] = [];
   private trajectoryPool: Map<string, Float32Array> = new Map();
+  private activeIds: Set<string> = new Set();
 
   /**
    * Update orbital projections for all valid orbiting bodies
@@ -19,6 +20,7 @@ export class OrbitalTrajectorySystem {
   public update(entities: UniverseEntity[], config: UniverseConfig): TrajectoryPath[] {
     const G = config.gravityConstant;
     this.trajectories.length = 0;
+    this.activeIds.clear();
 
     // Find primary gravitational attractors (Stars or Black Holes)
     const attractors = entities.filter(
@@ -173,6 +175,7 @@ export class OrbitalTrajectorySystem {
         }
       };
 
+      this.activeIds.add(body.id);
       this.trajectories.push({
         entityId: body.id,
         color: typeof body.color === 'string' ? body.color : '#00f5a0',
@@ -181,6 +184,13 @@ export class OrbitalTrajectorySystem {
         elements,
         lagrangePoints
       });
+    }
+
+    // Prune orphaned buffers from destroyed/replaced entities
+    for (const id of this.trajectoryPool.keys()) {
+      if (!this.activeIds.has(id)) {
+        this.trajectoryPool.delete(id);
+      }
     }
 
     return this.trajectories;
@@ -218,10 +228,10 @@ export class OrbitalTrajectorySystem {
       const theta = currentAngle + (k / (pointCount - 1)) * Math.PI * 2;
       const idx = k * 3;
 
-      // Project onto orbital plane with elliptical deformation
+      // Project onto orbital plane with continuous closed-loop inclination
       const px = cx + Math.cos(theta) * orbitRadius;
       const pz = cz + Math.sin(theta) * b;
-      const py = cy + (body.position.y - cy) * Math.cos(theta * 0.5);
+      const py = cy + (body.position.y - cy) * Math.cos(theta - currentAngle);
 
       buffer[idx] = px;
       buffer[idx + 1] = py;

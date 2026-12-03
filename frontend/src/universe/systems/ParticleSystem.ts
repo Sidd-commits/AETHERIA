@@ -8,8 +8,10 @@ import { UniverseConfig } from '../../types/universe';
  */
 export class ParticleSystem {
   private buffer: CosmicParticleBuffer;
+  private bhXPool = new Float64Array(64);
+  private bhZPool = new Float64Array(64);
 
-  constructor(maxParticles: number = 16000) {
+  constructor(maxParticles: number = 20000) {
     this.buffer = {
       types: new Uint8Array(maxParticles),
       positions: new Float32Array(maxParticles * 3),
@@ -177,18 +179,21 @@ export class ParticleSystem {
     const negBounds = -bounds;
 
     const numBH = blackHoles.length;
-    // Cache black hole coordinates
-    const bhX: number[] = [];
-    const bhZ: number[] = [];
-    for (let b = 0; b < numBH; b++) {
+    let activeBHCount = 0;
+    for (let b = 0; b < numBH && activeBHCount < 64; b++) {
       if (!blackHoles[b].isDead) {
-        bhX.push(blackHoles[b].position.x);
-        bhZ.push(blackHoles[b].position.z);
+        this.bhXPool[activeBHCount] = blackHoles[b].position.x;
+        this.bhZPool[activeBHCount] = blackHoles[b].position.z;
+        activeBHCount++;
       }
     }
-    const activeBHCount = bhX.length;
 
     const waveTime = elapsedTime * 1.5;
+    const waveStep = 0.08;
+    const cosStep = Math.cos(waveStep);
+    const sinStep = Math.sin(waveStep);
+    let sinWave = 0;
+    let cosWave = 1;
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
@@ -201,11 +206,11 @@ export class ParticleSystem {
       const px = positions[i3];
       const pz = positions[i3 + 2];
 
-      // Swirling torque near black holes
+      // Swirling torque near black holes (check squared distance before sqrt)
       if (activeBHCount > 0) {
         for (let b = 0; b < activeBHCount; b++) {
-          const dx = px - bhX[b];
-          const dz = pz - bhZ[b];
+          const dx = px - this.bhXPool[b];
+          const dz = pz - this.bhZPool[b];
           const dist2DSq = dx * dx + dz * dz;
 
           if (dist2DSq < 64.0 && dist2DSq > 0.09) {
@@ -218,8 +223,17 @@ export class ParticleSystem {
         }
       }
 
-      // Cosmic dust undulation wave
-      positions[i3 + 1] += Math.sin(waveTime + i * 0.08) * 0.002;
+      // Trig-recurrence undulation wave (re-synced every 256 particles for precision with 99.6% fewer Math.sin calls)
+      if ((i & 255) === 0) {
+        const theta = waveTime + i * waveStep;
+        sinWave = Math.sin(theta);
+        cosWave = Math.cos(theta);
+      } else {
+        const nextSin = sinWave * cosStep + cosWave * sinStep;
+        cosWave = cosWave * cosStep - sinWave * sinStep;
+        sinWave = nextSin;
+      }
+      positions[i3 + 1] += sinWave * 0.002;
 
       // Boundary soft reflection
       if (px > bounds || px < negBounds) velocities[i3] *= -0.8;

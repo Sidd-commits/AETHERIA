@@ -41,9 +41,9 @@ export class UniverseRenderer {
     this.starCoronaTexture = this.createGlowTexture();
     this.lensingTexture = this.createLensingTexture();
 
-    // Setup cosmic particle points buffer (supports up to 16,000 particles)
+    // Setup cosmic particle points buffer (supports up to 20,000 particles)
     this.particleGeometry = new THREE.BufferGeometry();
-    const maxParticles = 16000;
+    const maxParticles = 20000;
     const initialPositions = new Float32Array(maxParticles * 3);
     const initialColors = new Float32Array(maxParticles * 3);
 
@@ -63,6 +63,8 @@ export class UniverseRenderer {
     });
 
     this.particlePoints = new THREE.Points(this.particleGeometry, this.particleMaterial);
+    // Dynamic GPU buffer is mutated in place; prevent stale frame-1 boundingSphere frustum culling
+    this.particlePoints.frustumCulled = false;
     this.group.add(this.particlePoints);
 
     // Setup groups for orbital trajectories and spacetime curvature grid
@@ -145,6 +147,7 @@ export class UniverseRenderer {
     // 1. Update Celestial Entities
     for (let i = 0; i < numEntities; i++) {
       const entity = entities[i];
+      if (entity.isDead) continue;
       this.activeEntityIds.add(entity.id);
       let mesh = this.entityMeshes.get(entity.id);
 
@@ -154,9 +157,13 @@ export class UniverseRenderer {
         this.group.add(mesh);
       }
 
-      // Update transform
+      // Update transform (preserve rocky non-uniform aspect ratio on asteroids)
       mesh.position.set(entity.position.x, entity.position.y, entity.position.z);
-      mesh.scale.set(entity.radius, entity.radius, entity.radius);
+      if (entity.type === 'ASTEROID') {
+        mesh.scale.set(entity.radius * 1.1, entity.radius * 0.85, entity.radius * 1.2);
+      } else {
+        mesh.scale.set(entity.radius, entity.radius, entity.radius);
+      }
 
       // Entity-specific animation/visuals
       if (entity.type === 'STAR') {
@@ -199,6 +206,7 @@ export class UniverseRenderer {
         const light = this.entityLights.get(id);
         if (light) {
           this.group.remove(light);
+          light.dispose();
           this.entityLights.delete(id);
         }
       }
@@ -235,6 +243,14 @@ export class UniverseRenderer {
   private updateTrajectories(trajectories?: TrajectoryPath[]): void {
     if (!trajectories || trajectories.length === 0) {
       this.trajectoryGroup.visible = false;
+      if (this.trajectoryLines.size > 0) {
+        this.trajectoryLines.forEach((line) => {
+          this.trajectoryGroup.remove(line);
+          line.geometry.dispose();
+          (line.material as THREE.Material).dispose();
+        });
+        this.trajectoryLines.clear();
+      }
       return;
     }
     this.trajectoryGroup.visible = true;
@@ -259,6 +275,8 @@ export class UniverseRenderer {
         });
 
         line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
+        line.userData.colorHex = traj.color;
         this.trajectoryLines.set(traj.entityId, line);
         this.trajectoryGroup.add(line);
       }
@@ -272,7 +290,8 @@ export class UniverseRenderer {
       line.geometry.setDrawRange(0, Math.floor(copyLen / 3));
 
       const mat = line.material as THREE.LineBasicMaterial;
-      if (mat.color.getStyle() !== traj.color) {
+      if (line.userData.colorHex !== traj.color) {
+        line.userData.colorHex = traj.color;
         mat.color.set(traj.color);
       }
     }
@@ -295,12 +314,23 @@ export class UniverseRenderer {
     }
     this.spacetimeGroup.visible = true;
 
-    if (!this.spacetimeMesh) {
+    if (
+      !this.spacetimeMesh ||
+      !this.spacetimePosAttr ||
+      this.spacetimePosAttr.array.length !== gridData.vertices.length
+    ) {
+      if (this.spacetimeMesh) {
+        this.spacetimeGroup.remove(this.spacetimeMesh);
+        this.spacetimeMesh.geometry.dispose();
+        (this.spacetimeMesh.material as THREE.Material).dispose();
+        this.spacetimeMesh = null;
+      }
       this.createSpacetimeGridMesh(gridData);
     }
 
     if (this.spacetimePosAttr) {
-      (this.spacetimePosAttr.array as Float32Array).set(gridData.vertices);
+      const dest = this.spacetimePosAttr.array as Float32Array;
+      dest.set(gridData.vertices.subarray(0, Math.min(dest.length, gridData.vertices.length)));
       this.spacetimePosAttr.needsUpdate = true;
     }
   }
@@ -520,7 +550,10 @@ export class UniverseRenderer {
       this.group.remove(mesh);
       this.disposeObject3D(mesh);
     });
-    this.entityLights.forEach((light) => this.group.remove(light));
+    this.entityLights.forEach((light) => {
+      this.group.remove(light);
+      light.dispose();
+    });
     this.entityMeshes.clear();
     this.entityLights.clear();
 
@@ -536,6 +569,7 @@ export class UniverseRenderer {
       this.spacetimeMesh.geometry.dispose();
       (this.spacetimeMesh.material as THREE.Material).dispose();
       this.spacetimeMesh = null;
+      this.spacetimePosAttr = null;
     }
 
     this.sphereGeo.dispose();

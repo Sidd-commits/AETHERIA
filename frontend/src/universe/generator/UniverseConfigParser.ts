@@ -110,7 +110,7 @@ export class UniverseConfigParser {
     }
 
     // 2. Extract Color Palette
-    let colorPalette = 'blue';
+    let colorPalette: string;
     if (
       t.includes('green') ||
       t.includes('emerald') ||
@@ -231,7 +231,7 @@ export class UniverseConfigParser {
     }
 
     // 5. Extract Gravity ("high gravity", "low gravity", "gravity 1.4", "extreme gravity", "zero g")
-    let gravity = 1.0;
+    let gravity: number;
     const explicitGravityMatch = t.match(/gravity\s*(?:of|is|at|:|=)?\s*([0-9]+(?:\.[0-9]+)?)/);
     if (explicitGravityMatch) {
       gravity = parseFloat(explicitGravityMatch[1]);
@@ -264,7 +264,7 @@ export class UniverseConfigParser {
     }
 
     // 6. Extract Energy Density ("high energy", "energy 0.7", "low energy", "dense energy fields", "radiant")
-    let energyDensity = 1.0;
+    let energyDensity: number;
     const explicitEnergyMatch = t.match(
       /energy\s*(?:density|level)?\s*(?:of|is|at|:|=)?\s*([0-9]+(?:\.[0-9]+)?)/
     );
@@ -295,7 +295,7 @@ export class UniverseConfigParser {
     }
 
     // 7. Extract Formation Rate ("rapidly forming stars", "formation rate 0.3", "fast accretion", "slow formation")
-    let formationRate = 0.5;
+    let formationRate: number;
     const explicitFormationMatch = t.match(
       /formation\s*(?:rate)?\s*(?:of|is|at|:|=)?\s*([0-9]+(?:\.[0-9]+)?)/
     );
@@ -324,7 +324,7 @@ export class UniverseConfigParser {
     }
 
     // 8. Planets count
-    let planets = 4;
+    let planets: number;
     const planetMatch = t.match(/(\d+)\s*planets?/);
     if (planetMatch) {
       planets = parseInt(planetMatch[1], 10);

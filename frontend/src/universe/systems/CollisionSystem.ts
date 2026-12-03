@@ -159,6 +159,7 @@ export class CollisionSystem {
       const bh = blackHoles[b];
       if (bh.isDead) continue;
       const horizon = Math.max(0.1, bh.eventHorizonRadius || bh.radius * 0.75);
+      const horizonSq = horizon * horizon;
       const accretionR = Math.max(horizon * 1.5, bh.accretionRadius || bh.radius * 3.8);
 
       for (let p = 0; p < buffer.count; p++) {
@@ -166,9 +167,9 @@ export class CollisionSystem {
         const dx = buffer.positions[p3] - bh.position.x;
         const dy = buffer.positions[p3 + 1] - bh.position.y;
         const dz = buffer.positions[p3 + 2] - bh.position.z;
-        const dist = Math.hypot(dx, dy, dz);
+        const distSq = dx * dx + dy * dy + dz * dz;
 
-        if (dist < horizon) {
+        if (distSq < horizonSq) {
           // Recycle absorbed particle to outer accretion boundary with relativistic orbital velocity
           const angle = Math.random() * Math.PI * 2;
           const outerR = accretionR * (0.85 + Math.random() * 0.45);

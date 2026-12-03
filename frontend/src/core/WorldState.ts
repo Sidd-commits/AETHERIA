@@ -70,6 +70,8 @@ export class WorldState {
     });
 
     this.commandBus.on('TRIGGER_EXPLOSION', () => {
+      this.state.isCharging = false;
+      this.state.chargeAmount = 0;
       this.state.isExploded = true;
       this.notify();
     });
@@ -133,7 +135,8 @@ export class WorldState {
     });
 
     this.commandBus.on('SET_TIME_SCALE', (cmd) => {
-      this.state.timeScale = cmd.payload.scale;
+      const scale = Number.isFinite(cmd.payload.scale) ? cmd.payload.scale : 1.0;
+      this.state.timeScale = Math.max(0.1, Math.min(5.0, scale));
       this.notify();
     });
 

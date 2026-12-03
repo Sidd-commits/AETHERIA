@@ -365,12 +365,8 @@ export class ProceduralUniverseGenerator {
     const hasCenterBH = blackHoles.length > 0;
 
     for (let i = 0; i < count; i++) {
-      let x = 0,
-        y = 0,
-        z = 0;
-      let vx = 0,
-        vy = 0,
-        vz = 0;
+      let x: number, y: number, z: number;
+      let vx: number, vy: number, vz: number;
 
       if (hasCenterBH) {
         // Relativistic Accretion Swirl around central Black Hole

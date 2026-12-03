@@ -19,7 +19,7 @@ export class ChronoWarpEngine {
   private readonly maxParticles: number;
   private readonly maxEntities: number;
 
-  private frames: ChronoSnapshotFrame[];
+  private frames: Array<ChronoSnapshotFrame | undefined>;
   private markers: ChronoEventMarker[] = [];
 
   private writeHead: number = 0;
@@ -31,47 +31,54 @@ export class ChronoWarpEngine {
   private recordingIntervalTicks: number = 2;
   private lastRecordedTick: number = -1;
 
-  constructor(capacity: number = 360, maxParticles: number = 16000, maxEntities: number = 120) {
+  constructor(capacity: number = 360, maxParticles: number = 20000, maxEntities: number = 120) {
     this.capacity = capacity;
     this.maxParticles = maxParticles;
     this.maxEntities = maxEntities;
 
-    // Pre-allocate all ring buffer frames and typed arrays once to guarantee 0 GC during simulation
-    this.frames = new Array(capacity);
-    for (let i = 0; i < capacity; i++) {
-      const entityPool: ChronoEntitySnapshot[] = new Array(maxEntities);
-      for (let j = 0; j < maxEntities; j++) {
-        entityPool[j] = {
-          id: '',
-          name: '',
-          type: 'PLANET',
-          x: 0,
-          y: 0,
-          z: 0,
-          vx: 0,
-          vy: 0,
-          vz: 0,
-          mass: 1,
-          radius: 1,
-          color: '#ffffff',
-          isDead: false
-        };
-      }
+    // Sparse ring slots: each slot allocates its typed pools lazily once when first written
+    // and is reused permanently thereafter (0 MB upfront stall, 0 steady-state GC).
+    this.frames = new Array<ChronoSnapshotFrame | undefined>(capacity);
+  }
 
-      this.frames[i] = {
-        frameId: -1,
-        simTime: 0,
-        tickCount: 0,
-        particleCount: 0,
-        positions: new Float32Array(maxParticles * 3),
-        velocities: new Float32Array(maxParticles * 3),
-        colors: new Float32Array(maxParticles * 3),
-        energies: new Float32Array(maxParticles),
-        healths: new Float32Array(maxParticles),
-        types: new Uint8Array(maxParticles),
-        entities: entityPool
+  private ensureFrame(slotIndex: number): ChronoSnapshotFrame {
+    let frame = this.frames[slotIndex];
+    if (frame) return frame;
+
+    const entityPool: ChronoEntitySnapshot[] = new Array(this.maxEntities);
+    for (let j = 0; j < this.maxEntities; j++) {
+      entityPool[j] = {
+        id: '',
+        name: '',
+        type: 'PLANET',
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        mass: 1,
+        radius: 1,
+        color: '#ffffff',
+        isDead: false
       };
     }
+
+    frame = {
+      frameId: -1,
+      simTime: 0,
+      tickCount: 0,
+      particleCount: 0,
+      positions: new Float32Array(this.maxParticles * 3),
+      velocities: new Float32Array(this.maxParticles * 3),
+      colors: new Float32Array(this.maxParticles * 3),
+      energies: new Float32Array(this.maxParticles),
+      healths: new Float32Array(this.maxParticles),
+      types: new Uint8Array(this.maxParticles),
+      entities: entityPool
+    };
+    this.frames[slotIndex] = frame;
+    return frame;
   }
 
   public getCapacity(): number {
@@ -114,7 +121,7 @@ export class ChronoWarpEngine {
     }
     this.lastRecordedTick = tickCount;
 
-    const frame = this.frames[this.writeHead];
+    const frame = this.ensureFrame(this.writeHead);
     frame.frameId = tickCount;
     frame.tickCount = tickCount;
     frame.simTime = simTime;
@@ -299,7 +306,7 @@ export class ChronoWarpEngine {
     this.mode = 'SCRUBBING';
     const oldestSlot = (this.writeHead - this.recordedCount + this.capacity) % this.capacity;
 
-    let targetSlot = (this.playbackSlot + safeDelta + this.capacity) % this.capacity;
+    let targetSlot: number;
 
     // Clamp within available recorded range
     const currentOffset = (this.playbackSlot - oldestSlot + this.capacity) % this.capacity;
@@ -380,11 +387,15 @@ export class ChronoWarpEngine {
     particleBuffer: CosmicParticleBuffer,
     entities: UniverseEntity[]
   ): ChronoEventMarker | null {
-    if (this.markers.length === 0) return null;
+    if (this.markers.length === 0 || this.recordedCount === 0) return null;
 
     const marker = this.markers[this.markers.length - 1];
-    // Jump to 10-15 frames before the event to show the build-up
-    const jumpSlot = (marker.frameIndex - 12 + this.capacity) % this.capacity;
+    const oldestSlot = (this.writeHead - this.recordedCount + this.capacity) % this.capacity;
+    const markerOffsetFromOldest = (marker.frameIndex - oldestSlot + this.capacity) % this.capacity;
+    const lookback = Math.min(12, markerOffsetFromOldest);
+    const jumpSlot = (marker.frameIndex - lookback + this.capacity) % this.capacity;
+    if (!this.frames[jumpSlot] || this.frames[jumpSlot].frameId < 0) return null;
+
     this.mode = 'SCRUBBING';
     this.playbackSlot = jumpSlot;
     this.applyFrameToSimulation(jumpSlot, particleBuffer, entities);
@@ -398,10 +409,11 @@ export class ChronoWarpEngine {
     if (this.playbackSlot === -1 || this.recordedCount === 0) return 0;
 
     const newestSlot = (this.writeHead - 1 + this.capacity) % this.capacity;
-    const newestTime = this.frames[newestSlot].simTime;
-    const activeTime = this.frames[this.playbackSlot].simTime;
+    const newestFrame = this.frames[newestSlot];
+    const activeFrame = this.frames[this.playbackSlot];
+    if (!newestFrame || !activeFrame) return 0;
 
-    return Math.min(0, activeTime - newestTime);
+    return Math.min(0, activeFrame.simTime - newestFrame.simTime);
   }
 
   /**
@@ -411,11 +423,13 @@ export class ChronoWarpEngine {
     const oldestSlot = (this.writeHead - this.recordedCount + this.capacity) % this.capacity;
     const newestSlot = (this.writeHead - 1 + this.capacity) % this.capacity;
 
-    const oldestSimTime = this.recordedCount > 0 ? this.frames[oldestSlot].simTime : 0;
-    const newestSimTime = this.recordedCount > 0 ? this.frames[newestSlot].simTime : 0;
+    const oldestSimTime =
+      this.recordedCount > 0 ? (this.frames[oldestSlot]?.simTime ?? 0) : 0;
+    const newestSimTime =
+      this.recordedCount > 0 ? (this.frames[newestSlot]?.simTime ?? 0) : 0;
     const currentSimTime =
       this.playbackSlot !== -1 && this.recordedCount > 0
-        ? this.frames[this.playbackSlot].simTime
+        ? (this.frames[this.playbackSlot]?.simTime ?? newestSimTime)
         : newestSimTime;
 
     return {

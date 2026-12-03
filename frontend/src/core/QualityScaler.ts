@@ -13,26 +13,26 @@ export interface QualityProfile {
 export const QUALITY_PROFILES: Record<'ULTRA' | 'HIGH' | 'MEDIUM' | 'LOW', QualityProfile> = {
   ULTRA: {
     name: 'ULTRA',
-    particleCount: 15000,
-    label: 'Ultra (15,000)',
+    particleCount: 20000,
+    label: 'Ultra (20,000)',
     description: 'Maximum density cosmic particle manifold & dense accretion disks'
   },
   HIGH: {
     name: 'HIGH',
-    particleCount: 10000,
-    label: 'High (10,000)',
+    particleCount: 12000,
+    label: 'High (12,000)',
     description: 'Optimal visual fidelity for high-performance laptops'
   },
   MEDIUM: {
     name: 'MEDIUM',
-    particleCount: 6500,
-    label: 'Medium (6,500)',
+    particleCount: 7500,
+    label: 'Medium (7,500)',
     description: 'Balanced performance for mid-range integrated GPUs'
   },
   LOW: {
     name: 'LOW',
-    particleCount: 3500,
-    label: 'Low (3,500)',
+    particleCount: 4000,
+    label: 'Low (4,000)',
     description: 'Lightweight mode prioritizing high framerate on low-power devices'
   }
 };

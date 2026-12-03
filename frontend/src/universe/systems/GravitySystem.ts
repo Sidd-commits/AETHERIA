@@ -8,6 +8,16 @@ import { UniverseConfig } from '../../types/universe';
  */
 export class GravitySystem {
   private readonly softeningSquared: number = 0.25;
+  private readonly maxCachedWells: number = 64;
+  private wellX = new Float64Array(64);
+  private wellY = new Float64Array(64);
+  private wellZ = new Float64Array(64);
+  private wellInfRSq = new Float64Array(64);
+  private wellInvInfR = new Float64Array(64);
+  private wellForceScalar = new Float64Array(64);
+  private wellIsBH = new Uint8Array(64);
+  private wellAccRSq = new Float64Array(64);
+  private wellSwirlBase = new Float64Array(64);
 
   /**
    * Update gravitational acceleration for all active celestial entities
@@ -100,6 +110,36 @@ export class GravitySystem {
 
     if (wellsCount === 0 || count === 0) return;
 
+    // Pre-cache active well scalars once per tick outside the N-particle loop
+    let activeWells = 0;
+    for (let w = 0; w < wellsCount && activeWells < this.maxCachedWells; w++) {
+      const well = dominantBodies[w];
+      if (well.isDead) continue;
+
+      const isBH = well.type === 'BLACK_HOLE';
+      const influenceRadius = well.gravitationalInfluenceRadius || (isBH ? 28.0 : 45.0);
+      const accretionStrength = well.accretionStrength || 1.0;
+      const pullMult = isBH ? config.blackHolePullForce * accretionStrength : 1.0;
+
+      this.wellX[activeWells] = well.position.x;
+      this.wellY[activeWells] = well.position.y;
+      this.wellZ[activeWells] = well.position.z;
+      this.wellInfRSq[activeWells] = influenceRadius * influenceRadius;
+      this.wellInvInfR[activeWells] = 1.0 / influenceRadius;
+      this.wellForceScalar[activeWells] = G * well.mass * pullMult;
+      this.wellIsBH[activeWells] = isBH ? 1 : 0;
+
+      if (isBH) {
+        const accThreshold = (well.accretionRadius || well.radius * 3.8) * 2.2;
+        this.wellAccRSq[activeWells] = accThreshold * accThreshold;
+        this.wellSwirlBase[activeWells] =
+          Math.sqrt(Math.max(0, G * well.mass)) * 0.45 * accretionStrength;
+      }
+      activeWells++;
+    }
+
+    if (activeWells === 0) return;
+
     for (let p = 0; p < count; p++) {
       const p3 = p * 3;
       const px = positions[p3];
@@ -110,49 +150,33 @@ export class GravitySystem {
       let ay = 0;
       let az = 0;
 
-      for (let w = 0; w < wellsCount; w++) {
-        const well = dominantBodies[w];
-        if (well.isDead) continue;
-
-        const dx = well.position.x - px;
-        const dy = well.position.y - py;
-        const dz = well.position.z - pz;
+      for (let w = 0; w < activeWells; w++) {
+        const dx = this.wellX[w] - px;
+        const dy = this.wellY[w] - py;
+        const dz = this.wellZ[w] - pz;
         const distSq = dx * dx + dy * dy + dz * dz + this.softeningSquared;
+
+        // Early squared-distance cull before any sqrt
+        if (distSq > this.wellInfRSq[w]) continue;
+
         const dist = Math.sqrt(distSq);
 
-        const influenceRadius =
-          well.gravitationalInfluenceRadius || (well.type === 'BLACK_HOLE' ? 28.0 : 45.0);
-        if (dist > influenceRadius) continue;
-
         // Smooth cubic boundary falloff
-        const normDist = dist / influenceRadius;
+        const normDist = dist * this.wellInvInfR[w];
         const falloff = 1.0 - normDist * normDist * (3.0 - 2.0 * normDist);
 
-        let pullMult = 1.0;
-        const accretionStrength = well.accretionStrength || 1.0;
-
-        if (well.type === 'BLACK_HOLE') {
-          pullMult = config.blackHolePullForce * accretionStrength;
-        }
-
         // Radial Gravitational Force
-        const force = ((G * well.mass * pullMult) / (distSq * dist)) * falloff;
+        const force = (this.wellForceScalar[w] / (distSq * dist)) * falloff;
         ax += force * dx;
         ay += force * dy;
         az += force * dz;
 
-        // Tangential orbital velocity swirl for black holes (orbital trajectories in accretion disk)
-        if (well.type === 'BLACK_HOLE') {
-          const accretionRadius = well.accretionRadius || well.radius * 3.8;
-          if (dist < accretionRadius * 2.2) {
-            const dist2D = Math.hypot(dx, dz) || 0.001;
-            const safeGM = Math.max(0, G * well.mass);
-            const orbitSpeed =
-              Math.sqrt(safeGM / Math.max(0.4, dist)) * 0.45 * accretionStrength * falloff;
-            // Tangential unit vector in XZ plane: (-dz/dist2D, 0, dx/dist2D)
-            ax += (-dz / dist2D) * orbitSpeed;
-            az += (dx / dist2D) * orbitSpeed;
-          }
+        // Tangential orbital velocity swirl for black holes
+        if (this.wellIsBH[w] === 1 && distSq < this.wellAccRSq[w]) {
+          const dist2D = Math.hypot(dx, dz) || 0.001;
+          const orbitSpeed = (this.wellSwirlBase[w] / Math.sqrt(Math.max(0.4, dist))) * falloff;
+          ax += (-dz / dist2D) * orbitSpeed;
+          az += (dx / dist2D) * orbitSpeed;
         }
       }
 

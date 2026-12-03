@@ -54,7 +54,15 @@ export class SpatialHashGrid {
    * Insert a particle at (x, y, z) into the spatial grid (O(1))
    */
   public insert(index: number, x: number, y: number, z: number): void {
-    if (index < 0 || index >= this.maxParticles) return;
+    if (
+      index < 0 ||
+      index >= this.maxParticles ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(z)
+    ) {
+      return;
+    }
 
     const cx = Math.floor(x * this.invCellSize);
     const cy = Math.floor(y * this.invCellSize);
@@ -133,7 +141,8 @@ export class SpatialHashGrid {
     radius: number,
     positions: Float32Array,
     types: Uint8Array,
-    targetType: number
+    targetType: number,
+    outResult?: { index: number; distSq: number }
   ): { index: number; distSq: number } {
     let closestIndex = -1;
     let closestDistSq = radius * radius;
@@ -168,6 +177,12 @@ export class SpatialHashGrid {
           }
         }
       }
+    }
+
+    if (outResult) {
+      outResult.index = closestIndex;
+      outResult.distSq = closestDistSq;
+      return outResult;
     }
 
     return { index: closestIndex, distSq: closestDistSq };

@@ -68,7 +68,7 @@ export class UniverseEngine {
   constructor(initialConfig: Partial<UniverseConfig> = {}) {
     this.config = { ...DEFAULT_UNIVERSE_CONFIG, ...initialConfig };
 
-    const maxCapacity = Math.max(16000, this.config.particleCount);
+    const maxCapacity = Math.max(20000, this.config.particleCount);
     this.gravitySystem = new GravitySystem();
     this.particleSystem = new ParticleSystem(maxCapacity);
     this.collisionSystem = new CollisionSystem();
@@ -113,6 +113,9 @@ export class UniverseEngine {
   public loadPreset(presetId: UniversePresetId): void {
     this.activeCustomConfig = null;
     this.activePreset = presetId;
+    this.config.gravityConstant = 1.0;
+    this.config.collisionDamping = presetId === 'CHAOS_GALAXY' ? 0.95 : 0.985;
+    this.config.energyTransferRate = 1.0;
     this.entities = this.formationSystem.generatePreset(
       presetId,
       this.particleSystem,
@@ -121,7 +124,14 @@ export class UniverseEngine {
     const activeCount = this.particleSystem.getParticleCount();
     const organismCount = Math.round(activeCount * 0.08);
     const energyCount = Math.round(activeCount * 0.32);
+    this.ecosystemSystem.reset();
     this.ecosystemSystem.initializeEcosystem(this.particleSystem.getBuffer(), organismCount, energyCount);
+    if (this.config.showOrbitalTrajectories) {
+      this.trajectorySystem.update(this.entities, this.config);
+    }
+    if (this.config.showSpacetimeGrid) {
+      this.spacetimeGridSystem.update(this.entities, this.config, this.simulationTime);
+    }
     if (this.chronoEngine) {
       this.chronoEngine.reset();
       this.chronoEngine.recordEventMarker(
@@ -147,6 +157,12 @@ export class UniverseEngine {
     );
 
     this.entities = entities;
+    if (this.config.showOrbitalTrajectories) {
+      this.trajectorySystem.update(this.entities, this.config);
+    }
+    if (this.config.showSpacetimeGrid) {
+      this.spacetimeGridSystem.update(this.entities, this.config, this.simulationTime);
+    }
     if (this.chronoEngine) {
       this.chronoEngine.reset();
       this.chronoEngine.recordEventMarker(
@@ -186,7 +202,14 @@ export class UniverseEngine {
 
   public resetEcosystem(): void {
     this.ecosystemSystem.reset();
-    this.ecosystemSystem.initializeEcosystem(this.particleSystem.getBuffer(), 650, 2400);
+    const activeCount = this.particleSystem.getParticleCount();
+    const organismCount = Math.round(activeCount * 0.08);
+    const energyCount = Math.round(activeCount * 0.32);
+    this.ecosystemSystem.initializeEcosystem(
+      this.particleSystem.getBuffer(),
+      organismCount,
+      energyCount
+    );
   }
 
   public getEcosystemStats(): Readonly<EcosystemStats> {
@@ -357,16 +380,6 @@ export class UniverseEngine {
   ): number {
     let destroyed = 0;
 
-    if (options.all || options.targetType === 'ALL') {
-      this.entities.forEach((e) => {
-        if (!e.isDead && e.type !== 'STAR') {
-          e.isDead = true;
-          destroyed++;
-        }
-      });
-      return destroyed;
-    }
-
     if (options.targetType === 'ALL_PLANETS') {
       this.entities.forEach((e) => {
         if (!e.isDead && e.type === 'PLANET') {
@@ -387,6 +400,43 @@ export class UniverseEngine {
       return destroyed;
     }
 
+    if (options.targetType === 'ASTEROID' || options.targetType === 'ALL_ASTEROIDS') {
+      if (options.targetType === 'ALL_ASTEROIDS' || options.all) {
+        this.entities.forEach((e) => {
+          if (!e.isDead && e.type === 'ASTEROID') {
+            e.isDead = true;
+            destroyed++;
+          }
+        });
+      } else {
+        const asteroid = this.entities.find((e) => !e.isDead && e.type === 'ASTEROID');
+        if (asteroid) {
+          asteroid.isDead = true;
+          destroyed++;
+        }
+      }
+      return destroyed;
+    }
+
+    if (options.targetType === 'STAR') {
+      const star = this.entities.find((e) => !e.isDead && e.type === 'STAR');
+      if (star) {
+        star.isDead = true;
+        destroyed++;
+      }
+      return destroyed;
+    }
+
+    if (options.all || options.targetType === 'ALL') {
+      this.entities.forEach((e) => {
+        if (!e.isDead && e.type !== 'STAR') {
+          e.isDead = true;
+          destroyed++;
+        }
+      });
+      return destroyed;
+    }
+
     if (options.targetId) {
       const e = this.entities.find((item) => item.id === options.targetId);
       if (e && !e.isDead) {
@@ -396,7 +446,7 @@ export class UniverseEngine {
       return destroyed;
     }
 
-    // Default: destroy outermost or random planet
+    // Default: destroy outermost or last live planet
     const planets = this.entities.filter((e) => !e.isDead && e.type === 'PLANET');
     if (planets.length > 0) {
       planets[planets.length - 1].isDead = true;
@@ -439,8 +489,10 @@ export class UniverseEngine {
     let explosionOrigin = origin;
 
     if (!explosionOrigin) {
-      // Find primary star or black hole
-      const primary = this.entities.find((e) => e.type === 'STAR' || e.type === 'BLACK_HOLE');
+      // Find primary live star or black hole
+      const primary = this.entities.find(
+        (e) => !e.isDead && (e.type === 'STAR' || e.type === 'BLACK_HOLE')
+      );
       explosionOrigin = primary ? { ...primary.position } : { x: 0, y: 0, z: 0 };
     }
 
@@ -605,8 +657,43 @@ export class UniverseEngine {
           dominantCount++;
         }
       }
-      // Reusable shallow copy
-      Object.assign(this.snapshotEntityPool[i], src);
+      // Reusable shallow copy with cleared optional metadata & isolated mutable vectors (0 GC)
+      const dst = this.snapshotEntityPool[i];
+      if (!dst.position) {
+        Object.assign(dst, src, {
+          position: { ...src.position },
+          velocity: { ...src.velocity },
+          acceleration: { ...src.acceleration }
+        });
+      } else {
+        const pos = dst.position;
+        const vel = dst.velocity;
+        const acc = dst.acceleration;
+        dst.eventHorizonRadius = undefined;
+        dst.accretionRadius = undefined;
+        dst.gravitationalInfluenceRadius = undefined;
+        dst.accretionStrength = undefined;
+        dst.fieldHarmonics = undefined;
+        dst.orbitalRadius = undefined;
+        dst.orbitalSpeed = undefined;
+        dst.orbitalAngle = undefined;
+        dst.parentEntityId = undefined;
+        dst.temperature = undefined;
+        dst.luminosity = undefined;
+        Object.assign(dst, src);
+        pos.x = src.position.x;
+        pos.y = src.position.y;
+        pos.z = src.position.z;
+        vel.x = src.velocity.x;
+        vel.y = src.velocity.y;
+        vel.z = src.velocity.z;
+        acc.x = src.acceleration.x;
+        acc.y = src.acceleration.y;
+        acc.z = src.acceleration.z;
+        dst.position = pos;
+        dst.velocity = vel;
+        dst.acceleration = acc;
+      }
     }
 
     this.cachedSnapshot.entities = this.snapshotEntityPool;

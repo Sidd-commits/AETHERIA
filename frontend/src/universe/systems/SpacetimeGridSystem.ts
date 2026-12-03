@@ -13,6 +13,7 @@ export class SpacetimeGridSystem {
   private readonly vertices: Float32Array;
   private readonly baseHeights: Float32Array;
   private readonly gridData: SpacetimeGridData;
+  private massWells: UniverseEntity[] = [];
 
   constructor(resolution: number = 32, size: number = 48) {
     this.resolution = resolution;
@@ -57,8 +58,9 @@ export class SpacetimeGridSystem {
     const res = this.resolution;
     const totalVertices = res * res;
 
-    // Filter active massive bodies
-    const massWells: UniverseEntity[] = [];
+    // Filter active massive bodies using pre-allocated pool (Zero GC)
+    const massWells = this.massWells;
+    massWells.length = 0;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
       if (!e.isDead && e.mass > 0 && (e.type === 'STAR' || e.type === 'BLACK_HOLE' || e.type === 'PLANET')) {

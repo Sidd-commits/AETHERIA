@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { SceneManager } from './SceneManager';
 import { UniverseEngine } from '../universe/UniverseEngine';
 import { UniverseRenderer } from './UniverseRenderer';
@@ -18,13 +17,16 @@ export class RenderLoop {
   private worldState: WorldState;
   private uiManager: UIManager | null = null;
   private getVisionTimeFn: (() => number) | null = null;
-  private clock: THREE.Clock;
   private isRunning: boolean = false;
   private animationFrameId: number | null = null;
 
-  // Real-time FPS & Timing metrics
+  // Real-time FPS & Timing metrics (zero-allocation circular buffer)
   private lastFrameTimestamp: number = performance.now();
-  private frameTimes: number[] = [];
+  private readonly frameSampleCapacity: number = 30;
+  private frameTimes = new Float64Array(30);
+  private frameTimeIndex: number = 0;
+  private frameTimeCount: number = 0;
+  private frameTimeSum: number = 0;
   private rollingFps: number = 60.0;
   private currentFrameTimeMs: number = 16.6;
   private physicsTimeMs: number = 0;
@@ -44,7 +46,6 @@ export class RenderLoop {
     this.worldState = worldState;
     this.uiManager = uiManager || null;
     this.getVisionTimeFn = getVisionTimeFn || null;
-    this.clock = new THREE.Clock();
   }
 
   public setUIManager(uiManager: UIManager): void {
@@ -59,7 +60,6 @@ export class RenderLoop {
     if (this.isRunning) return;
     this.isRunning = true;
     this.lastFrameTimestamp = performance.now();
-    this.clock.start();
     this.loop();
   }
 
@@ -76,17 +76,24 @@ export class RenderLoop {
     this.animationFrameId = requestAnimationFrame(this.loop);
 
     const now = performance.now();
-    const frameDeltaMs = now - this.lastFrameTimestamp;
+    const frameDeltaMs = Math.max(0.001, now - this.lastFrameTimestamp);
     this.lastFrameTimestamp = now;
     this.currentFrameTimeMs = frameDeltaMs;
 
-    // Rolling FPS calculation
-    this.frameTimes.push(frameDeltaMs);
-    if (this.frameTimes.length > 30) this.frameTimes.shift();
-    const avgFrameMs = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+    // Zero-GC rolling FPS calculation via fixed circular buffer
+    if (this.frameTimeCount < this.frameSampleCapacity) {
+      this.frameTimeCount++;
+    } else {
+      this.frameTimeSum -= this.frameTimes[this.frameTimeIndex];
+    }
+    this.frameTimes[this.frameTimeIndex] = frameDeltaMs;
+    this.frameTimeSum += frameDeltaMs;
+    this.frameTimeIndex = (this.frameTimeIndex + 1) % this.frameSampleCapacity;
+
+    const avgFrameMs = this.frameTimeSum / this.frameTimeCount;
     this.rollingFps = avgFrameMs > 0 ? 1000 / avgFrameMs : 60.0;
 
-    const delta = Math.min(0.1, this.clock.getDelta());
+    const delta = Math.min(0.1, frameDeltaMs / 1000);
     const state = this.worldState.getState();
 
     // 1. Advance charge timer

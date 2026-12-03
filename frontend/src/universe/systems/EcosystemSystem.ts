@@ -29,6 +29,7 @@ export class EcosystemSystem {
 
   // Spatial Partitioning Grid for O(1) neighbor lookups
   private spatialGrid: SpatialHashGrid = new SpatialHashGrid(4.5, 4096, 20000);
+  private readonly closestEnergyOut = { index: -1, distSq: 0 };
 
   // Pre-allocated arrays for celestial entities to avoid per-frame .filter() allocations
   private activeStars: UniverseEntity[] = [];
@@ -125,6 +126,20 @@ export class EcosystemSystem {
         sizes[i] = 0.16 + Math.random() * 0.06;
       }
     }
+
+    const actualOrganisms = Math.max(0, Math.min(organismCount, total));
+    const actualEnergy = Math.max(0, Math.min(energyCount, total - actualOrganisms));
+    const actualMatter = Math.max(0, total - actualOrganisms - actualEnergy);
+    this.stats.population = actualOrganisms;
+    this.stats.energyCount = actualEnergy;
+    this.stats.matterCount = actualMatter;
+    this.stats.births = this.totalBirths;
+    this.stats.deaths = this.totalDeaths;
+    this.stats.averageEnergy = actualOrganisms > 0 ? 1.2 : 0;
+    this.stats.averageHealth = actualOrganisms > 0 ? 1.0 : 0;
+    this.stats.averageAge = actualOrganisms > 0 ? 5.0 : 0;
+    this.stats.populationGrowth = 0;
+    this.prevPopulation = actualOrganisms;
   }
 
   /**
@@ -219,7 +234,7 @@ export class EcosystemSystem {
           healths[i] -= 0.08 * dt;
         }
 
-        // B. Sensory Energy Seeking & Local Foraging via O(1) Spatial Hash Grid
+        // B. Sensory Energy Seeking & Local Foraging via Zero-GC Spatial Hash Grid
         const closestEnergy = this.spatialGrid.findClosestOfType(
           px,
           py,
@@ -227,7 +242,8 @@ export class EcosystemSystem {
           sensoryRadius,
           positions,
           types,
-          ECO_TYPE_ENERGY
+          ECO_TYPE_ENERGY,
+          this.closestEnergyOut
         );
 
         const targetEnergyIdx = closestEnergy.index;
@@ -369,9 +385,9 @@ export class EcosystemSystem {
           const dx = source.position.x - px;
           const dy = source.position.y - py;
           const dz = source.position.z - pz;
-          const dist = Math.hypot(dx, dy, dz);
+          const distSq = dx * dx + dy * dy + dz * dz;
 
-          if (dist < 8.0 && Math.random() < 0.008) {
+          if (distSq < 64.0 && Math.random() < 0.008) {
             // Radiation ionizes matter into harvestable energy
             types[i] = ECO_TYPE_ENERGY;
             energies[i] = 1.0 + Math.random() * 0.5;
@@ -611,5 +627,14 @@ export class EcosystemSystem {
     this.prevPopulation = 0;
     this.populationGrowthRate = 0;
     this.growthSampleTimer = 0;
+    this.stats.population = 0;
+    this.stats.energyCount = 0;
+    this.stats.matterCount = 0;
+    this.stats.births = 0;
+    this.stats.deaths = 0;
+    this.stats.averageEnergy = 0;
+    this.stats.averageAge = 0;
+    this.stats.averageHealth = 0;
+    this.stats.populationGrowth = 0;
   }
 }

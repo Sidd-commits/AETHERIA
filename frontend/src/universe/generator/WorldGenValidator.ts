@@ -94,7 +94,7 @@ export class WorldGenValidator {
     }
 
     // 6. Validate & Sanitize "planets"
-    let planets = 4;
+    let planets: number;
     if (typeof raw.planets === 'number' && !isNaN(raw.planets)) {
       const clampedPlanets = Math.max(0, Math.min(20, Math.round(raw.planets)));
       if (clampedPlanets !== raw.planets) {

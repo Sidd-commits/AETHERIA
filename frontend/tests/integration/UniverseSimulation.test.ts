@@ -136,4 +136,63 @@ describe('UniverseEngine Multi-Tick Integration Tests', () => {
     engine.reset();
     expect(engine.getConfig().gravityConstant).toBe(1.0);
   });
+
+  it('scales cleanly to 20,000 active particles across multi-tick simulation without NaNs', () => {
+    engine.setActiveParticleCount(20000);
+    engine.reset();
+    expect(engine.getSnapshot().particles.count).toBe(20000);
+
+    for (let i = 0; i < 10; i++) {
+      engine.step(1 / 60);
+    }
+
+    const buffer = engine.getSnapshot().particles;
+    expect(buffer.count).toBe(20000);
+    for (let i = 0; i < buffer.count * 3; i++) {
+      expect(Number.isFinite(buffer.positions[i])).toBe(true);
+      expect(Number.isFinite(buffer.velocities[i])).toBe(true);
+    }
+  }, 15000);
+
+  it('restores default gravity on loadPreset after high-gravity custom generation and scales resetEcosystem proportionally', () => {
+    engine.generateFromConfig({
+      theme: 'chaotic',
+      colorPalette: 'fire',
+      stars: 2,
+      planets: 3,
+      blackHoles: 1,
+      gravity: 2.8,
+      energyDensity: 0.9,
+      formationRate: 0.8,
+      seedOrganisms: true
+    });
+    expect(engine.getConfig().gravityConstant).toBe(2.8);
+
+    engine.loadPreset('SOLAR_SYSTEM');
+    expect(engine.getConfig().gravityConstant).toBe(1.0);
+
+    engine.setActiveParticleCount(12000);
+    engine.resetEcosystem();
+    expect(engine.getEcosystemStats().population).toBe(Math.round(12000 * 0.08));
+  });
+
+  it('scopes destroyEntity cleanly to ALL_PLANETS or ASTEROID without wiping stars or black holes', () => {
+    engine.spawnBlackHole({ position: { x: 3, y: 0, z: 3 } });
+    const initialAsteroids = engine.getEntities().filter((e) => !e.isDead && e.type === 'ASTEROID').length;
+    const initialPlanets = engine.getEntities().filter((e) => !e.isDead && e.type === 'PLANET').length;
+
+    expect(initialAsteroids).toBeGreaterThan(0);
+    expect(initialPlanets).toBeGreaterThan(0);
+
+    // Destroying one asteroid must not kill planets
+    const destroyedAst = engine.destroyEntity({ targetType: 'ASTEROID' });
+    expect(destroyedAst).toBe(1);
+    expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'PLANET').length).toBe(initialPlanets);
+
+    // ALL_PLANETS even with all: true must leave Black Holes and Stars untouched
+    engine.destroyEntity({ targetType: 'ALL_PLANETS', all: true });
+    expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'PLANET').length).toBe(0);
+    expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'BLACK_HOLE').length).toBe(1);
+    expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'STAR').length).toBe(1);
+  });
 });
