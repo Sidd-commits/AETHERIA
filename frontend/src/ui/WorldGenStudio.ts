@@ -857,17 +857,28 @@ export class WorldGenStudio {
     // Copy JSON button
     this.container.querySelector('#wg-copy-json-btn')?.addEventListener('click', () => {
       if (this.currentValidation) {
-        navigator.clipboard.writeText(
-          JSON.stringify(this.currentValidation.sanitizedConfig, null, 2)
-        );
-        this.commandBus.dispatch(
-          'SHOW_TOAST',
-          {
-            message: '📋 UniverseConfiguration JSON copied to clipboard!',
-            icon: '✓'
-          },
-          'UI'
-        );
+        navigator.clipboard
+          ?.writeText(JSON.stringify(this.currentValidation.sanitizedConfig, null, 2))
+          .then(() => {
+            this.commandBus.dispatch(
+              'SHOW_TOAST',
+              {
+                message: '📋 UniverseConfiguration JSON copied to clipboard!',
+                icon: '✓'
+              },
+              'UI'
+            );
+          })
+          .catch(() => {
+            this.commandBus.dispatch(
+              'SHOW_TOAST',
+              {
+                message: '⚠️ Clipboard permission denied by browser.',
+                icon: '⚠️'
+              },
+              'UI'
+            );
+          });
       }
     });
 

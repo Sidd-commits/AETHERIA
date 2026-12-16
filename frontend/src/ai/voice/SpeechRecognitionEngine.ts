@@ -25,6 +25,9 @@ export class SpeechRecognitionEngine {
   private animFrameId: number | null = null;
   private shouldRestart: boolean = false;
   private isStartingAudio: boolean = false;
+  private consecutiveRestarts: number = 0;
+  private lastStartTimestamp: number = 0;
+  private restartTimerId: number | null = null;
 
   constructor() {
     this.initRecognition();
@@ -98,12 +101,25 @@ export class SpeechRecognitionEngine {
 
         this.recognition.onend = () => {
           if (this.shouldRestart && this.isListening) {
-            try {
-              this.recognition.start();
+            const elapsed = Date.now() - this.lastStartTimestamp;
+            this.consecutiveRestarts = elapsed < 1500 ? this.consecutiveRestarts + 1 : 0;
+            if (this.consecutiveRestarts <= 3) {
+              const delayMs = this.consecutiveRestarts === 0 ? 150 : this.consecutiveRestarts * 400;
+              this.restartTimerId = window.setTimeout(() => {
+                this.restartTimerId = null;
+                if (!this.shouldRestart || !this.isListening) return;
+                try {
+                  this.lastStartTimestamp = Date.now();
+                  this.recognition.start();
+                } catch {
+                  this.isListening = false;
+                  this.stopAudioAnalysis();
+                  this.notifyAll((cb) => cb.onEnd?.());
+                }
+              }, delayMs);
               return;
-            } catch {
-              // ignore
             }
+            this.shouldRestart = false;
           }
           this.isListening = false;
           this.stopAudioAnalysis();
@@ -165,6 +181,8 @@ export class SpeechRecognitionEngine {
 
     try {
       this.shouldRestart = true;
+      this.consecutiveRestarts = 0;
+      this.lastStartTimestamp = Date.now();
       this.recognition.start();
       this.isListening = true;
       this.startAudioAnalysis();
@@ -182,6 +200,10 @@ export class SpeechRecognitionEngine {
     const wasListening = this.isListening;
     this.shouldRestart = false;
     this.isListening = false;
+    if (this.restartTimerId !== null) {
+      clearTimeout(this.restartTimerId);
+      this.restartTimerId = null;
+    }
     if (this.recognition) {
       try {
         this.recognition.stop();
@@ -282,7 +304,7 @@ export class SpeechRecognitionEngine {
     }
     if (this.audioContext && this.audioContext.state !== 'closed') {
       try {
-        this.audioContext.close();
+        void this.audioContext.close().catch(() => {});
       } catch {
         // ignore
       }

@@ -136,5 +136,38 @@ describe('Command Bus & Validation Unit Tests', () => {
       expect(clampedBh.isValid).toBe(true);
       expect(clampedBh.sanitizedCommand?.parameters.radius).toBe(5.0);
     });
+
+    it('validates CREATE_STAR bounds, finite positions, ALIGN_ORBITS, and preserves 0 confidence', () => {
+      const starCmd = CommandValidator.validate({
+        action: 'CREATE_STAR',
+        confidence: 0,
+        parameters: {
+          mass: 9999,
+          radius: 0.1,
+          position: { x: 10, y: 0, z: 250 },
+          color: 'gold'
+        }
+      });
+      expect(starCmd.isValid).toBe(true);
+      expect(starCmd.sanitizedCommand?.confidence).toBe(0);
+      expect(starCmd.sanitizedCommand?.parameters.mass).toBe(500);
+      expect(starCmd.sanitizedCommand?.parameters.radius).toBe(0.5);
+      expect(starCmd.sanitizedCommand?.parameters.position).toEqual({ x: 10, y: 0, z: 100 });
+      expect(starCmd.sanitizedCommand?.parameters.color).toBe('#ffd200');
+
+      const badStar = CommandValidator.validate({
+        action: 'CREATE_STAR',
+        confidence: 0.9,
+        parameters: { mass: -5, position: { x: NaN, y: 0, z: 0 } }
+      });
+      expect(badStar.isValid).toBe(false);
+
+      const badOrbit = CommandValidator.validate({
+        action: 'ALIGN_ORBITS',
+        confidence: 0.9,
+        parameters: { speedMultiplier: -2 }
+      });
+      expect(badOrbit.isValid).toBe(false);
+    });
   });
 });

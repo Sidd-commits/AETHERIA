@@ -69,7 +69,7 @@ export class WorldGenValidator {
 
     // 4. Validate & Sanitize "stars"
     let stars = 1;
-    if (typeof raw.stars === 'number' && !isNaN(raw.stars)) {
+    if (typeof raw.stars === 'number' && Number.isFinite(raw.stars)) {
       const clampedStars = Math.max(0, Math.min(12, Math.round(raw.stars)));
       if (clampedStars !== raw.stars) {
         warnings.push(`Stars count ${raw.stars} clamped to valid range [0..12]: ${clampedStars}.`);
@@ -81,7 +81,7 @@ export class WorldGenValidator {
 
     // 5. Validate & Sanitize "blackHoles"
     let blackHoles = 0;
-    if (typeof raw.blackHoles === 'number' && !isNaN(raw.blackHoles)) {
+    if (typeof raw.blackHoles === 'number' && Number.isFinite(raw.blackHoles)) {
       const clampedBH = Math.max(0, Math.min(5, Math.round(raw.blackHoles)));
       if (clampedBH !== raw.blackHoles) {
         warnings.push(
@@ -95,7 +95,7 @@ export class WorldGenValidator {
 
     // 6. Validate & Sanitize "planets"
     let planets: number;
-    if (typeof raw.planets === 'number' && !isNaN(raw.planets)) {
+    if (typeof raw.planets === 'number' && Number.isFinite(raw.planets)) {
       const clampedPlanets = Math.max(0, Math.min(20, Math.round(raw.planets)));
       if (clampedPlanets !== raw.planets) {
         warnings.push(
@@ -110,7 +110,7 @@ export class WorldGenValidator {
 
     // 7. Validate & Sanitize "gravity"
     let gravity = 1.0;
-    if (typeof raw.gravity === 'number' && !isNaN(raw.gravity)) {
+    if (typeof raw.gravity === 'number' && Number.isFinite(raw.gravity)) {
       const clampedG = Math.max(0.1, Math.min(5.0, Number(raw.gravity.toFixed(2))));
       if (clampedG !== raw.gravity) {
         warnings.push(`Gravity constant ${raw.gravity} clamped to range [0.1..5.0]: ${clampedG}.`);
@@ -122,7 +122,7 @@ export class WorldGenValidator {
 
     // 8. Validate & Sanitize "energyDensity"
     let energyDensity = 1.0;
-    if (typeof raw.energyDensity === 'number' && !isNaN(raw.energyDensity)) {
+    if (typeof raw.energyDensity === 'number' && Number.isFinite(raw.energyDensity)) {
       const clampedE = Math.max(0.1, Math.min(3.0, Number(raw.energyDensity.toFixed(2))));
       if (clampedE !== raw.energyDensity) {
         warnings.push(
@@ -136,7 +136,7 @@ export class WorldGenValidator {
 
     // 9. Validate & Sanitize "formationRate"
     let formationRate = 0.5;
-    if (typeof raw.formationRate === 'number' && !isNaN(raw.formationRate)) {
+    if (typeof raw.formationRate === 'number' && Number.isFinite(raw.formationRate)) {
       const clampedF = Math.max(0.0, Math.min(2.0, Number(raw.formationRate.toFixed(2))));
       if (clampedF !== raw.formationRate) {
         warnings.push(
@@ -150,7 +150,7 @@ export class WorldGenValidator {
 
     // 10. Optional Asteroid Belts
     let asteroidBelts = 1;
-    if (typeof raw.asteroidBelts === 'number' && !isNaN(raw.asteroidBelts)) {
+    if (typeof raw.asteroidBelts === 'number' && Number.isFinite(raw.asteroidBelts)) {
       asteroidBelts = Math.max(0, Math.min(3, Math.round(raw.asteroidBelts)));
     }
 

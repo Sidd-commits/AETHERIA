@@ -291,6 +291,15 @@ describe('Physics Calculations & Numerical Accuracy', () => {
       // Velocity damping should keep velocity bounded
       expect(Math.abs(buffer.velocities[0])).toBeLessThanOrEqual(5.0);
     });
+
+    it('should seed a single-particle spherical lattice without producing NaN coordinates', () => {
+      particleSystem.seedSphericalLattice({ x: 1, y: 2, z: 3 }, 5, 1);
+      const buffer = particleSystem.getBuffer();
+      expect(buffer.count).toBe(1);
+      expect(Number.isFinite(buffer.positions[0])).toBe(true);
+      expect(Number.isFinite(buffer.positions[1])).toBe(true);
+      expect(Number.isFinite(buffer.positions[2])).toBe(true);
+    });
   });
 
   describe('SpatialHashGrid Partitioning', () => {

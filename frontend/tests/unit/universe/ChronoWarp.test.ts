@@ -262,4 +262,18 @@ describe('ChronoWarpEngine Unit Tests', () => {
     chrono.step(1, particleBuffer, entities);
     expect(entities.find((e) => e.id === 'bh-late')?.isDead).toBe(false);
   });
+
+  it('reconstructs entities pruned from the live entities array when scrubbing backward', () => {
+    chrono.recordTick(1, 0.1, particleBuffer, entities);
+    // Simulate pruning planet-1 from live array after destruction
+    entities.pop();
+    chrono.recordTick(2, 0.2, particleBuffer, entities);
+    chrono.recordTick(3, 0.3, particleBuffer, entities);
+
+    chrono.scrubToNormalized(0.0, particleBuffer, entities);
+    const restored = entities.find((e) => e.id === 'planet-1');
+    expect(restored).toBeDefined();
+    expect(restored?.isDead).toBe(false);
+    expect(restored?.position.x).toBe(5);
+  });
 });

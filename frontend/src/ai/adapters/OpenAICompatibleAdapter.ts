@@ -122,7 +122,16 @@ export class OpenAICompatibleAdapter implements AICommandAdapter {
 
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content || '{}';
-      const parsedCommand: AIStructuredCommand = JSON.parse(content);
+      const rawParsed: unknown = JSON.parse(content);
+      if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+        return {
+          success: false,
+          errorMessage: 'LLM returned invalid non-object JSON payload.',
+          rawResponse: content,
+          latencyMs: Math.round(performance.now() - startTime)
+        };
+      }
+      const parsedCommand = rawParsed as AIStructuredCommand;
       parsedCommand.rawTranscript = transcript;
 
       return {

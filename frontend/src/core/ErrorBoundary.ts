@@ -159,9 +159,14 @@ export class ErrorBoundary {
     document.getElementById('btn-err-copy')?.addEventListener('click', () => {
       const logs = Logger.getHistory();
       const report = JSON.stringify({ error: details, logs }, null, 2);
-      navigator.clipboard.writeText(report).then(() => {
-        alert('Diagnostics report copied to clipboard.');
-      });
+      navigator.clipboard
+        ?.writeText(report)
+        .then(() => {
+          alert('Diagnostics report copied to clipboard.');
+        })
+        .catch(() => {
+          alert('Unable to copy diagnostics automatically. Please copy from console.');
+        });
     });
   }
 

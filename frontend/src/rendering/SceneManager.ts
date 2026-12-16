@@ -13,8 +13,8 @@ export class SceneManager {
 
   constructor(container: HTMLElement) {
     this.container = container;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
 
     // 1. Scene & subtle ambient lighting for starless/eclipse scenarios
     this.scene = new THREE.Scene();
@@ -49,8 +49,8 @@ export class SceneManager {
   }
 
   private onWindowResize = (): void => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
@@ -126,6 +126,9 @@ export class SceneManager {
 
   public dispose(): void {
     window.removeEventListener('resize', this.onWindowResize);
+    if (this.renderer.domElement.parentNode) {
+      this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+    }
     this.renderer.dispose();
   }
 }

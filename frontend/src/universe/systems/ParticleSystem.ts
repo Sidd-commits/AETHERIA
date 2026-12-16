@@ -128,13 +128,14 @@ export class ParticleSystem {
     radius: number,
     count: number
   ): void {
-    const num = Math.min(count, this.buffer.maxCount);
+    const num = Math.max(0, Math.min(count, this.buffer.maxCount));
     this.buffer.count = num;
+    if (num === 0) return;
     const phi = Math.PI * (3 - Math.sqrt(5)); // Golden angle
 
     for (let i = 0; i < num; i++) {
       const i3 = i * 3;
-      const y = 1 - (i / (num - 1)) * 2;
+      const y = num === 1 ? 0 : 1 - (i / (num - 1)) * 2;
       const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
       const theta = phi * i;
 

@@ -13,7 +13,6 @@ export const EnvSchema = z.object({
     )
     .optional()
     .default(import.meta.env?.DEV ? 'http://localhost:5000' : ''),
-  VITE_OPENAI_API_KEY: z.string().optional().default(''),
   VITE_APP_ENV: z.enum(['development', 'production', 'test']).default('development'),
   VITE_LOG_LEVEL: z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR', 'NONE']).default('INFO'),
   VITE_DEFAULT_PARTICLE_COUNT: z.coerce.number().int().min(1000).max(30000).optional().default(10000),
@@ -32,7 +31,6 @@ export type AppEnvironment = z.infer<typeof EnvSchema>;
 function loadEnvironment(): AppEnvironment {
   const rawEnv = {
     VITE_API_URL: import.meta.env?.VITE_API_URL,
-    VITE_OPENAI_API_KEY: import.meta.env?.VITE_OPENAI_API_KEY,
     VITE_APP_ENV: import.meta.env?.VITE_APP_ENV || import.meta.env?.MODE,
     VITE_LOG_LEVEL: import.meta.env?.VITE_LOG_LEVEL,
     VITE_DEFAULT_PARTICLE_COUNT: import.meta.env?.VITE_DEFAULT_PARTICLE_COUNT,

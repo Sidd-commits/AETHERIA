@@ -53,7 +53,7 @@ export class CommandValidator {
         // Radius: 0.1 - 2.5
         if (sanitizedParams.radius !== undefined) {
           const r = Number(sanitizedParams.radius);
-          if (isNaN(r) || r <= 0) {
+          if (!Number.isFinite(r) || r <= 0) {
             errors.push('Planet radius must be a positive number');
           } else {
             sanitizedParams.radius = Math.max(0.1, Math.min(2.5, r));
@@ -65,7 +65,7 @@ export class CommandValidator {
         // Mass: 0.1 - 25.0
         if (sanitizedParams.mass !== undefined) {
           const m = Number(sanitizedParams.mass);
-          if (isNaN(m) || m <= 0) {
+          if (!Number.isFinite(m) || m <= 0) {
             errors.push('Planet mass must be a positive number');
           } else {
             sanitizedParams.mass = Math.max(0.1, Math.min(25.0, m));
@@ -77,10 +77,20 @@ export class CommandValidator {
         // Orbital radius: 1.5 - 25.0
         if (sanitizedParams.orbitalRadius !== undefined) {
           const orb = Number(sanitizedParams.orbitalRadius);
-          if (isNaN(orb) || orb <= 0) {
+          if (!Number.isFinite(orb) || orb <= 0) {
             errors.push('Orbital radius must be a positive number');
           } else {
             sanitizedParams.orbitalRadius = Math.max(1.5, Math.min(25.0, orb));
+          }
+        }
+
+        // Optional 3D Position
+        if (sanitizedParams.position !== undefined) {
+          const pos = this.sanitizePosition(sanitizedParams.position);
+          if (!pos) {
+            errors.push('Planet position must be finite 3D coordinates');
+          } else {
+            sanitizedParams.position = pos;
           }
         }
 
@@ -93,11 +103,55 @@ export class CommandValidator {
         break;
       }
 
+      case 'CREATE_STAR': {
+        // Radius: 0.5 - 6.0
+        if (sanitizedParams.radius !== undefined) {
+          const r = Number(sanitizedParams.radius);
+          if (!Number.isFinite(r) || r <= 0) {
+            errors.push('Star radius must be a positive number');
+          } else {
+            sanitizedParams.radius = Math.max(0.5, Math.min(6.0, r));
+          }
+        } else {
+          sanitizedParams.radius = 1.6;
+        }
+
+        // Mass: 10.0 - 500.0
+        if (sanitizedParams.mass !== undefined) {
+          const m = Number(sanitizedParams.mass);
+          if (!Number.isFinite(m) || m <= 0) {
+            errors.push('Star mass must be a positive number');
+          } else {
+            sanitizedParams.mass = Math.max(10.0, Math.min(500.0, m));
+          }
+        } else {
+          sanitizedParams.mass = 120.0;
+        }
+
+        // Optional 3D Position
+        if (sanitizedParams.position !== undefined) {
+          const pos = this.sanitizePosition(sanitizedParams.position);
+          if (!pos) {
+            errors.push('Star position must be finite 3D coordinates');
+          } else {
+            sanitizedParams.position = pos;
+          }
+        }
+
+        // Color check
+        if (sanitizedParams.color && typeof sanitizedParams.color === 'string') {
+          sanitizedParams.color = this.sanitizeColor(sanitizedParams.color);
+        } else {
+          sanitizedParams.color = '#ffd200';
+        }
+        break;
+      }
+
       case 'CREATE_BLACK_HOLE': {
         // Mass: 20.0 - 500.0
         if (sanitizedParams.mass !== undefined) {
           const m = Number(sanitizedParams.mass);
-          if (isNaN(m) || m <= 0) {
+          if (!Number.isFinite(m) || m <= 0) {
             errors.push('Black hole mass must be a positive number');
           } else {
             sanitizedParams.mass = Math.max(20.0, Math.min(500.0, m));
@@ -111,23 +165,36 @@ export class CommandValidator {
           const inf = Number(sanitizedParams.gravitationalInfluenceRadius);
           sanitizedParams.gravitationalInfluenceRadius = Math.max(
             10.0,
-            Math.min(60.0, inf || 30.0)
+            Math.min(60.0, Number.isFinite(inf) ? inf : 30.0)
           );
         }
 
         // Accretion strength: 0.5 - 5.0
         if (sanitizedParams.accretionStrength !== undefined) {
           const acc = Number(sanitizedParams.accretionStrength);
-          sanitizedParams.accretionStrength = Math.max(0.5, Math.min(5.0, acc || 2.0));
+          sanitizedParams.accretionStrength = Math.max(
+            0.5,
+            Math.min(5.0, Number.isFinite(acc) ? acc : 2.0)
+          );
         }
 
         // Radius: 0.2 - 5.0
         if (sanitizedParams.radius !== undefined) {
           const r = Number(sanitizedParams.radius);
-          if (isNaN(r) || r <= 0) {
+          if (!Number.isFinite(r) || r <= 0) {
             errors.push('Black hole radius must be a positive number');
           } else {
             sanitizedParams.radius = Math.max(0.2, Math.min(5.0, r));
+          }
+        }
+
+        // Optional 3D Position
+        if (sanitizedParams.position !== undefined) {
+          const pos = this.sanitizePosition(sanitizedParams.position);
+          if (!pos) {
+            errors.push('Black hole position must be finite 3D coordinates');
+          } else {
+            sanitizedParams.position = pos;
           }
         }
         break;
@@ -138,7 +205,7 @@ export class CommandValidator {
         command.isDestructive = true;
         if (sanitizedParams.power !== undefined) {
           const p = Number(sanitizedParams.power);
-          sanitizedParams.power = Math.max(0.2, Math.min(3.5, p || 1.0));
+          sanitizedParams.power = Math.max(0.2, Math.min(3.5, Number.isFinite(p) ? p : 1.0));
         } else {
           sanitizedParams.power = 1.2;
         }
@@ -147,8 +214,9 @@ export class CommandValidator {
 
       case 'SET_COLOR_PALETTE': {
         if (sanitizedParams.paletteIndex !== undefined) {
-          const idx = Math.floor(Number(sanitizedParams.paletteIndex));
-          if (isNaN(idx) || idx < 0 || idx > 5) {
+          const rawIdx = Number(sanitizedParams.paletteIndex);
+          const idx = Math.floor(rawIdx);
+          if (!Number.isFinite(rawIdx) || idx < 0 || idx > 5) {
             errors.push('Palette index must be an integer between 0 and 5');
           } else {
             sanitizedParams.paletteIndex = idx;
@@ -161,14 +229,17 @@ export class CommandValidator {
       case 'SET_GRAVITY': {
         if (sanitizedParams.gravityConstant !== undefined) {
           const g = Number(sanitizedParams.gravityConstant);
-          if (isNaN(g) || g < 0) {
+          if (!Number.isFinite(g) || g < 0) {
             errors.push('Gravity constant must be a non-negative number');
           } else {
             sanitizedParams.gravityConstant = Math.max(0.05, Math.min(8.0, g));
           }
         } else if (sanitizedParams.multiplier !== undefined) {
           const mult = Number(sanitizedParams.multiplier);
-          sanitizedParams.multiplier = Math.max(0.1, Math.min(5.0, mult || 1.5));
+          sanitizedParams.multiplier = Math.max(
+            0.1,
+            Math.min(5.0, Number.isFinite(mult) ? mult : 1.5)
+          );
         }
         break;
       }
@@ -213,8 +284,9 @@ export class CommandValidator {
 
       case 'SEED_LIFE': {
         if (sanitizedParams.count !== undefined) {
-          const c = Math.floor(Number(sanitizedParams.count));
-          sanitizedParams.count = Math.max(10, Math.min(500, c || 150));
+          const rawC = Number(sanitizedParams.count);
+          const c = Number.isFinite(rawC) ? Math.floor(rawC) : 150;
+          sanitizedParams.count = Math.max(10, Math.min(500, c));
         } else {
           sanitizedParams.count = 150;
         }
@@ -223,8 +295,9 @@ export class CommandValidator {
 
       case 'SPAWN_ENERGY_BURST': {
         if (sanitizedParams.count !== undefined) {
-          const c = Math.floor(Number(sanitizedParams.count));
-          sanitizedParams.count = Math.max(20, Math.min(1000, c || 250));
+          const rawC = Number(sanitizedParams.count);
+          const c = Number.isFinite(rawC) ? Math.floor(rawC) : 250;
+          sanitizedParams.count = Math.max(20, Math.min(1000, c));
         } else {
           sanitizedParams.count = 250;
         }
@@ -243,15 +316,55 @@ export class CommandValidator {
         break;
       }
 
+      case 'ALIGN_ORBITS': {
+        if (sanitizedParams.center !== undefined) {
+          const pos = this.sanitizePosition(sanitizedParams.center);
+          if (!pos) {
+            errors.push('ALIGN_ORBITS center must be finite 3D coordinates');
+          } else {
+            sanitizedParams.center = pos;
+          }
+        }
+        if (sanitizedParams.speedMultiplier !== undefined) {
+          const sp = Number(sanitizedParams.speedMultiplier);
+          if (!Number.isFinite(sp) || sp <= 0) {
+            errors.push('ALIGN_ORBITS speedMultiplier must be positive');
+          } else {
+            sanitizedParams.speedMultiplier = Math.max(0.1, Math.min(5.0, sp));
+          }
+        }
+        break;
+      }
+
+      case 'STEP_TIMELINE': {
+        if (sanitizedParams.delta !== undefined) {
+          const d = Number(sanitizedParams.delta);
+          if (!Number.isFinite(d)) {
+            errors.push('STEP_TIMELINE delta must be finite');
+          } else {
+            sanitizedParams.delta = Math.max(-600, Math.min(600, Math.trunc(d)));
+          }
+        }
+        break;
+      }
+
+      case 'SCRUB_TIMELINE': {
+        if (sanitizedParams.ratio !== undefined) {
+          const r = Number(sanitizedParams.ratio);
+          if (!Number.isFinite(r)) {
+            errors.push('SCRUB_TIMELINE ratio must be finite');
+          } else {
+            sanitizedParams.ratio = Math.max(0, Math.min(1, r));
+          }
+        }
+        break;
+      }
+
       case 'PAUSE_SIMULATION':
       case 'RESUME_SIMULATION':
-      case 'ALIGN_ORBITS':
-      case 'CREATE_STAR':
       case 'TOGGLE_ORBITAL_TRAJECTORIES':
       case 'TOGGLE_SPACETIME_GRID':
       case 'REWIND_TIMELINE':
-      case 'STEP_TIMELINE':
-      case 'SCRUB_TIMELINE':
       case 'RESUME_LIVE':
       case 'REPLAY_LAST_EVENT':
         break;
@@ -261,11 +374,14 @@ export class CommandValidator {
     }
 
     const isValid = errors.length === 0;
+    const rawConf = typeof command.confidence === 'number' && Number.isFinite(command.confidence)
+      ? command.confidence
+      : 0.9;
 
     const sanitizedCommand: AIStructuredCommand = {
       action: command.action,
       parameters: sanitizedParams,
-      confidence: Math.max(0, Math.min(1.0, command.confidence || 0.9)),
+      confidence: Math.max(0, Math.min(1.0, rawConf)),
       explanation: command.explanation || '',
       isDestructive: command.isDestructive || false,
       rawTranscript: command.rawTranscript || ''
@@ -276,6 +392,25 @@ export class CommandValidator {
       sanitizedCommand: isValid ? sanitizedCommand : undefined,
       errors,
       warnings
+    };
+  }
+
+  /**
+   * Validate and clamp a 3D coordinate vector to safe spatial simulation bounds
+   */
+  private static sanitizePosition(
+    pos: unknown
+  ): { x: number; y: number; z: number } | null {
+    if (!pos || typeof pos !== 'object' || Array.isArray(pos)) return null;
+    const p = pos as Record<string, unknown>;
+    const x = Number(p.x);
+    const y = Number(p.y);
+    const z = Number(p.z);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+    return {
+      x: Math.max(-100, Math.min(100, x)),
+      y: Math.max(-100, Math.min(100, y)),
+      z: Math.max(-100, Math.min(100, z))
     };
   }
 

@@ -219,13 +219,14 @@ export class CelestialInspectorHUD {
         .join('');
 
       const el = activeTraj.elements;
+      const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(activeTraj.color) ? activeTraj.color : '#00f2fe';
       trajectoriesHtml = el
         ? `
           <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; margin-bottom: 6px;">
             ${selectorPills}
           </div>
           <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px;">
-            <div style="display: flex; justify-content: space-between; font-weight: 700; color: ${escapeHtml(activeTraj.color)}; margin-bottom: 4px;">
+            <div style="display: flex; justify-content: space-between; font-weight: 700; color: ${safeColor}; margin-bottom: 4px;">
               <span>${escapeHtml(entityName)}</span>
               <span>${el.currentSpeed.toFixed(2)} u/s</span>
             </div>
@@ -265,7 +266,7 @@ export class CelestialInspectorHUD {
       </div>
       <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
         <span style="color: #8a99ad;">Attractors:</span>
-        <span style="font-weight: 600; color: #00f2fe;">${attractors.length} (${attractors.map((a) => a.type.replace('_', ' ')).join(', ') || 'None'})</span>
+        <span style="font-weight: 600; color: #00f2fe;">${attractors.length} (${attractors.map((a) => escapeHtml(a.type.replace(/_/g, ' '))).join(', ') || 'None'})</span>
       </div>
       <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
         <span style="color: #8a99ad;">Spacetime Distortion:</span>

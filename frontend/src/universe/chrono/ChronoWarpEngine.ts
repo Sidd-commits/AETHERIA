@@ -247,6 +247,25 @@ export class ChronoWarpEngine {
         target.isDead = snap.isDead;
         if (snap.temperature !== undefined) target.temperature = snap.temperature;
         if (snap.luminosity !== undefined) target.luminosity = snap.luminosity;
+      } else {
+        // Reconstruct entity removed from live array during destruction/cleanup so timeline rewind restores it
+        entities.push({
+          id: snap.id,
+          type: snap.type,
+          name: snap.name,
+          position: { x: snap.x, y: snap.y, z: snap.z },
+          velocity: { x: snap.vx, y: snap.vy, z: snap.vz },
+          acceleration: { x: 0, y: 0, z: 0 },
+          mass: snap.mass,
+          radius: snap.radius,
+          energy: 1.0,
+          lifetime: Infinity,
+          age: 0,
+          isDead: snap.isDead,
+          color: snap.color,
+          temperature: snap.temperature,
+          luminosity: snap.luminosity
+        });
       }
     }
 
