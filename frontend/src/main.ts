@@ -85,6 +85,37 @@ export class AetheriaApp {
   }
 
   private wireEvents(): void {
+    this.aiManager.setContextProvider(() => {
+      const snap = this.universeEngine.getSnapshot();
+      const cfg = this.universeEngine.getConfig();
+      const state = this.worldState.getState();
+      return {
+        dominantBodiesCount: snap.dominantBodiesCount,
+        activePreset: snap.activePreset,
+        timeScale: state.timeScale,
+        isPaused: state.isPaused,
+        gravityConstant: cfg.gravityConstant,
+        organismCount: snap.ecosystemStats.population,
+        entities: snap.entities
+          .filter((e) => !e.isDead && (e.type === 'STAR' || e.type === 'BLACK_HOLE' || e.type === 'PLANET'))
+          .slice(0, 16)
+          .map((e) => ({
+            id: e.id,
+            name: e.name,
+            type: e.type,
+            mass: e.mass,
+            position: { x: e.position.x, y: e.position.y, z: e.position.z }
+          }))
+      };
+    });
+
+    // Synchronize initial Orbits & Grid button glow states with engine defaults
+    const initCfg = this.universeEngine.getConfig();
+    document.getElementById('btn-toggle-orbits')?.classList.toggle('active-glow', initCfg.showOrbitalTrajectories);
+    document.getElementById('btn-hud-toggle-orbits')?.classList.toggle('active-glow', initCfg.showOrbitalTrajectories);
+    document.getElementById('btn-toggle-grid')?.classList.toggle('active-glow', initCfg.showSpacetimeGrid);
+    document.getElementById('btn-hud-toggle-grid')?.classList.toggle('active-glow', initCfg.showSpacetimeGrid);
+
     // Connect hand landmarks stream from tracker into gesture classification
     this.handTracker.setOnResults((hands) => {
       this.gestureRecognizer.processHands(hands);
@@ -180,7 +211,7 @@ export class AetheriaApp {
     this.commandBus.on('TOGGLE_POPULATION_MONITOR', () => {
       const visible = this.uiManager.getPopulationMonitor().toggle();
       document.getElementById('btn-toggle-eco')?.classList.toggle('active-glow', visible);
-      if (visible && window.innerHeight < 860) {
+      if (visible) {
         this.uiManager.getCelestialInspector().toggle(false);
         this.uiManager.getPerformanceMonitor().hide();
         this.uiManager.getDebugOverlay().setVisible(false);
@@ -244,9 +275,7 @@ export class AetheriaApp {
       if (visible) {
         this.uiManager.getPerformanceMonitor().hide();
         this.uiManager.getDebugOverlay().setVisible(false);
-        if (window.innerHeight < 860) {
-          this.uiManager.getPopulationMonitor().hide();
-        }
+        this.uiManager.getPopulationMonitor().hide();
       }
       this.commandBus.dispatch(
         'SHOW_TOAST',
@@ -276,9 +305,7 @@ export class AetheriaApp {
       if (visible) {
         this.uiManager.getCelestialInspector().toggle(false);
         this.uiManager.getPerformanceMonitor().hide();
-        if (window.innerHeight < 860) {
-          this.uiManager.getPopulationMonitor().hide();
-        }
+        this.uiManager.getPopulationMonitor().hide();
       }
       this.commandBus.dispatch(
         'SHOW_TOAST',
@@ -296,9 +323,7 @@ export class AetheriaApp {
       if (visible) {
         this.uiManager.getCelestialInspector().toggle(false);
         this.uiManager.getDebugOverlay().setVisible(false);
-        if (window.innerHeight < 860) {
-          this.uiManager.getPopulationMonitor().hide();
-        }
+        this.uiManager.getPopulationMonitor().hide();
       }
       this.commandBus.dispatch(
         'SHOW_TOAST',
@@ -320,6 +345,7 @@ export class AetheriaApp {
     this.commandBus.on('GENERATE_PROCEDURAL_UNIVERSE', (cmd) => {
       const result = this.universeEngine.generateFromConfig(cmd.payload.config);
       const paletteIdx = WorldGenValidator.getPaletteIndex(cmd.payload.config.colorPalette);
+      this.universeEngine.applyPalette(paletteIdx);
       this.commandBus.dispatch('SET_PALETTE', { index: paletteIdx }, 'SYSTEM');
       this.commandBus.dispatch(
         'SHOW_TOAST',

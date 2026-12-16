@@ -23,9 +23,58 @@ export class InputManager {
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
+    window.addEventListener('blur', this.onPointerCancel);
+    window.addEventListener('contextmenu', this.onPointerCancel);
+    document.addEventListener('mouseleave', this.onPointerCancel);
+    window.addEventListener('touchstart', this.onTouchStart, { passive: true });
+    window.addEventListener('touchmove', this.onTouchMove, { passive: true });
+    window.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', this.onPointerCancel);
     window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('keydown', this.onKeyDown);
   }
+
+  private onPointerCancel = (): void => {
+    if (this.isMouseDown) {
+      this.isMouseDown = false;
+      this.commandBus.dispatch('SET_CHARGE', { charging: false }, 'MOUSE_KEYBOARD');
+    }
+  };
+
+  private onTouchStart = (e: TouchEvent): void => {
+    if (e.touches.length === 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.closest('.interactive') || target.closest('button'))) return;
+    const touch = e.touches[0];
+    const mouseX = (touch.clientX / Math.max(1, window.innerWidth) - 0.5) * 10;
+    const mouseY = -(touch.clientY / Math.max(1, window.innerHeight) - 0.5) * 6;
+    this.lastMousePos = { x: mouseX, y: mouseY };
+    const state = this.worldState.getState();
+    if (!state.handTrackingActive) {
+      this.isMouseDown = true;
+      this.commandBus.dispatch('SET_CHARGE', { charging: true }, 'MOUSE_KEYBOARD');
+    }
+  };
+
+  private onTouchMove = (e: TouchEvent): void => {
+    if (e.touches.length === 0) return;
+    const touch = e.touches[0];
+    const mouseX = (touch.clientX / Math.max(1, window.innerWidth) - 0.5) * 10;
+    const mouseY = -(touch.clientY / Math.max(1, window.innerHeight) - 0.5) * 6;
+    this.lastMousePos = { x: mouseX, y: mouseY };
+    const state = this.worldState.getState();
+    if (!state.handTrackingActive) {
+      this.commandBus.dispatch(
+        'SET_TRANSFORM',
+        { position: { x: mouseX, y: mouseY, z: 0 }, rotation: { x: mouseY * 0.3, y: mouseX * 0.3, z: 0 } },
+        'MOUSE_KEYBOARD'
+      );
+    }
+  };
+
+  private onTouchEnd = (): void => {
+    this.onMouseUp();
+  };
 
   private lastMousePos = { x: 0, y: 0 };
 
@@ -98,8 +147,18 @@ export class InputManager {
     );
   }
 
+  private isModalOpen(): boolean {
+    const worldGen = document.getElementById('world-gen-studio-modal');
+    const shortcuts = document.getElementById('shortcuts-guide-modal');
+    return (
+      (worldGen !== null && worldGen.style.display !== 'none') ||
+      (shortcuts !== null && shortcuts.style.display !== 'none')
+    );
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.isTyping(e)) return;
+    if (this.isModalOpen() && e.key !== '?' && e.key !== 'Escape') return;
 
     if (e.key >= '0' && e.key <= '5') {
       const idx = parseInt(e.key, 10);

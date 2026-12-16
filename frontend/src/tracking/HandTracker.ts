@@ -253,19 +253,23 @@ export class HandTracker {
     this.pipCtx.fillStyle = 'rgba(10, 14, 22, 0.95)';
     this.pipCtx.fillRect(0, 0, w, h);
 
+    // #pip-canvas applies CSS transform: scaleX(-1); mirror drawing so fallback text reads left-to-right
+    this.pipCtx.save();
+    this.pipCtx.scale(-1, 1);
     this.pipCtx.fillStyle = '#64748b';
     this.pipCtx.font = '12px "Outfit", sans-serif';
     this.pipCtx.textAlign = 'center';
     this.pipCtx.textBaseline = 'middle';
     this.pipCtx.fillText(
       permissionDenied ? '🚫 Camera Blocked' : '📷 Camera Offline',
-      w / 2,
+      -w / 2,
       h / 2 - 10
     );
 
     this.pipCtx.fillStyle = '#00f2fe';
     this.pipCtx.font = '11px "Outfit", sans-serif';
-    this.pipCtx.fillText('🖱️ Mouse Control Active', w / 2, h / 2 + 12);
+    this.pipCtx.fillText('🖱️ Mouse Control Active', -w / 2, h / 2 + 12);
+    this.pipCtx.restore();
   }
 
   /**

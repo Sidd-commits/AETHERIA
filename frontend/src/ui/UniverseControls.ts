@@ -9,7 +9,6 @@ export class UniverseControls {
   private commandBus: CommandBus;
   private container: HTMLElement;
   private isPaused: boolean = false;
-  private currentPreset: UniversePresetId = 'SOLAR_SYSTEM';
 
   constructor(commandBus: CommandBus = CommandBus.getInstance()) {
     this.commandBus = commandBus;
@@ -108,7 +107,7 @@ export class UniverseControls {
       <!-- Gravity Quick Slider -->
       <div style="display: flex; align-items: center; gap: 6px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;" title="Adjust Universal Gravitational Constant (G)">
         <span style="color: #8a99ad; font-size: 11px;">G:</span>
-        <input id="slider-uni-gravity" type="range" min="0.2" max="3.5" step="0.1" value="1.0" style="width: 64px; height: 4px; accent-color: #00f2fe; cursor: pointer;" />
+        <input id="slider-uni-gravity" type="range" min="0.1" max="5.0" step="0.1" value="1.0" style="width: 64px; height: 4px; accent-color: #00f2fe; cursor: pointer;" />
         <span id="uni-gravity-val" style="color: #00f2fe; font-weight: 600; font-family: monospace; min-width: 28px;">1.0×</span>
       </div>
 
@@ -271,7 +270,7 @@ export class UniverseControls {
       } else if (cmd.payload?.multiplier !== undefined) {
         nextG = nextG * cmd.payload.multiplier;
       }
-      nextG = Math.max(0.2, Math.min(3.5, nextG));
+      nextG = Math.max(0.1, Math.min(5.0, nextG));
       slider.value = nextG.toFixed(1);
       if (valEl) valEl.textContent = `${nextG.toFixed(1)}×`;
     });
@@ -279,16 +278,18 @@ export class UniverseControls {
     this.commandBus.on('GENERATE_PROCEDURAL_UNIVERSE', (cmd) => {
       const slider = document.getElementById('slider-uni-gravity') as HTMLInputElement | null;
       const valEl = document.getElementById('uni-gravity-val');
-      const g = Math.max(0.2, Math.min(3.5, cmd.payload.config.gravity));
+      const g = Math.max(0.1, Math.min(5.0, cmd.payload.config.gravity));
       if (slider) slider.value = g.toFixed(1);
       if (valEl) valEl.textContent = `${g.toFixed(1)}×`;
     });
 
-    this.commandBus.on('RESET_UNIVERSE', () => {
-      const slider = document.getElementById('slider-uni-gravity') as HTMLInputElement | null;
-      const valEl = document.getElementById('uni-gravity-val');
-      if (slider) slider.value = '1.0';
-      if (valEl) valEl.textContent = '1.0×';
+    this.commandBus.on('RESET_UNIVERSE', (cmd) => {
+      if (cmd.payload?.preset) {
+        const slider = document.getElementById('slider-uni-gravity') as HTMLInputElement | null;
+        const valEl = document.getElementById('uni-gravity-val');
+        if (slider) slider.value = '1.0';
+        if (valEl) valEl.textContent = '1.0×';
+      }
     });
 
     this.commandBus.on('TOGGLE_PAUSE', (cmd) => {
@@ -313,7 +314,6 @@ export class UniverseControls {
     });
 
     this.commandBus.on('SET_UNIVERSE_PRESET', (cmd) => {
-      this.currentPreset = cmd.payload.preset;
       const presetSelect = document.getElementById('select-uni-preset') as HTMLSelectElement | null;
       if (presetSelect) {
         presetSelect.value = cmd.payload.preset;
@@ -352,7 +352,6 @@ export class UniverseControls {
   }
 
   public setPreset(preset: UniversePresetId): void {
-    this.currentPreset = preset;
     this.commandBus.dispatch('SET_UNIVERSE_PRESET', { preset }, 'UI');
     this.commandBus.dispatch(
       'SHOW_TOAST',
@@ -365,7 +364,7 @@ export class UniverseControls {
   }
 
   public reset(): void {
-    this.commandBus.dispatch('RESET_UNIVERSE', { preset: this.currentPreset }, 'UI');
+    this.commandBus.dispatch('RESET_UNIVERSE', undefined, 'UI');
     this.commandBus.dispatch(
       'SHOW_TOAST',
       {

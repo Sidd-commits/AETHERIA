@@ -24,6 +24,7 @@ export class UniverseRenderer {
   // Trajectory visualization
   private trajectoryGroup: THREE.Group;
   private trajectoryLines: Map<string, THREE.Line> = new Map();
+  private readonly activeTrajectoryIds = new Set<string>();
 
   // Spacetime curvature grid
   private spacetimeGroup: THREE.Group;
@@ -255,7 +256,8 @@ export class UniverseRenderer {
     }
     this.trajectoryGroup.visible = true;
 
-    const activeIds = new Set<string>();
+    const activeIds = this.activeTrajectoryIds;
+    activeIds.clear();
 
     for (let i = 0; i < trajectories.length; i++) {
       const traj = trajectories[i];

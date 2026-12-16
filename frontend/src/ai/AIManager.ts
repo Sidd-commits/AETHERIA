@@ -32,6 +32,7 @@ export class AIManager {
   private suspendVoiceCommands: boolean = false;
   private executingResetTimer: ReturnType<typeof setTimeout> | null = null;
   private activeParseSeq: number = 0;
+  private contextProvider: (() => SimulationContext) | null = null;
   private stateChangeListeners: Set<
     (
       state: VoiceState,
@@ -541,15 +542,22 @@ export class AIManager {
     }
   }
 
+  public setContextProvider(provider: () => SimulationContext): void {
+    this.contextProvider = provider;
+  }
+
   private buildSimulationContext(): SimulationContext {
+    if (this.contextProvider) {
+      return this.contextProvider();
+    }
     const state = this.worldState.getState();
     return {
-      dominantBodiesCount: 6,
+      dominantBodiesCount: 0,
       activePreset: state.activePreset,
       timeScale: state.timeScale,
       isPaused: state.isPaused,
       gravityConstant: 1.0,
-      organismCount: 600,
+      organismCount: 0,
       entities: []
     };
   }

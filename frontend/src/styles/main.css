@@ -601,6 +601,8 @@ body {
     top: 70px !important;
     left: 12px !important;
     width: 260px !important;
+    max-height: calc(100vh - 215px) !important;
+    overflow-y: auto !important;
     padding: 12px !important;
     font-size: 11px !important;
   }

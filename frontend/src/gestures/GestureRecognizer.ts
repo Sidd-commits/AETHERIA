@@ -51,6 +51,7 @@ export class GestureRecognizer {
           'SET_TRANSFORM',
           {
             position: { x: 0, y: 0, z: 0 },
+            rotation: { x: 0, y: 0, z: 0 },
             scale: 1.0
           },
           'GESTURE'

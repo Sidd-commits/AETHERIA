@@ -109,23 +109,36 @@ export class RenderLoop {
     this.universeEngine.step(delta);
     this.physicsTimeMs = performance.now() - tPhysicsStart;
 
-    // 4. Synchronize Decoupled Three.js Visualizer (Timed)
+    // 4. Synchronize Decoupled Three.js Visualizer & Render Frame (Timed accurately)
     const tRenderStart = performance.now();
     const snapshot = this.universeEngine.getSnapshot();
     this.universeRenderer.renderSnapshot(snapshot);
 
-    // 5. Update Ecosystem Population Monitor & AETHER Observation Panel
+    // 5. Update scene group transforms (lerping position, rotation, scale)
+    this.sceneManager.updateTransforms(
+      state.targetPosition,
+      state.targetRotation,
+      state.targetScale
+    );
+
+    // 6. Render Three.js frame
+    this.sceneManager.render();
+    this.renderTimeMs = performance.now() - tRenderStart;
+
+    // 7. Update UI HUDs (skipped when heavy telemetry panels are closed)
     if (this.uiManager) {
       if (snapshot.ecosystemStats) {
         this.uiManager.getPopulationMonitor().update(snapshot.ecosystemStats);
       }
 
-      // Generate compact aggregated telemetry (Zero raw particle array overhead)
-      const telemetry = UniverseStateSummarizer.summarize(
-        snapshot,
-        this.universeEngine.getConfig()
-      );
-      this.uiManager.getAIObservationPanel().update(telemetry);
+      const aiObs = this.uiManager.getAIObservationPanel();
+      if (aiObs.getIsVisible()) {
+        const telemetry = UniverseStateSummarizer.summarize(
+          snapshot,
+          this.universeEngine.getConfig()
+        );
+        aiObs.update(telemetry);
+      }
 
       // Feed FPS into QualityScaler
       this.uiManager.getQualityScaler().updateFPS(this.rollingFps);
@@ -152,16 +165,5 @@ export class RenderLoop {
       // Update Celestial Dynamics Inspector
       this.uiManager.updateCelestialInspector(snapshot);
     }
-
-    // 6. Update scene group transforms (lerping position, rotation, scale)
-    this.sceneManager.updateTransforms(
-      state.targetPosition,
-      state.targetRotation,
-      state.targetScale
-    );
-
-    // 7. Render Three.js frame
-    this.sceneManager.render();
-    this.renderTimeMs = performance.now() - tRenderStart;
   };
 }

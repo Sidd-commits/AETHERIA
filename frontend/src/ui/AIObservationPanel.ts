@@ -342,6 +342,10 @@ export class AIObservationPanel {
     return this.isVisible;
   }
 
+  public getIsVisible(): boolean {
+    return this.isVisible;
+  }
+
   public show(): void {
     if (!this.isVisible) this.toggle();
   }
@@ -430,6 +434,7 @@ export class AIObservationPanel {
   public update(telemetry?: UniverseTelemetrySummary): void {
     if (!telemetry) return;
     this.currentTelemetry = telemetry;
+    if (!this.isVisible) return;
 
     const now = performance.now();
     if (now - this.lastUpdate < this.updateThrottleMs) {

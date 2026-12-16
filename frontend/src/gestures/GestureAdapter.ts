@@ -29,6 +29,12 @@ export class GestureAdapter {
   }
 
   private bindGestureEvents(): void {
+    this.commandBus.on('SET_PALETTE', (cmd) => {
+      if (cmd.source !== 'GESTURE' && typeof cmd.payload?.index === 'number') {
+        this.lastTriggeredPalette = cmd.payload.index;
+      }
+    });
+
     // 1. OPEN_PALM: 3D navigation & Prismatic Theme (5)
     this.gestureBus.onUpdate('OPEN_PALM', (e) => {
       if (e.handIndex !== -1 && e.continuousParams?.scenePosition) {

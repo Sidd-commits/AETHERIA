@@ -215,11 +215,16 @@ export class ShortcutsModal {
     this.container.querySelector('#shortcuts-close-btn')?.addEventListener('click', () => this.hide());
     this.container.querySelector('#shortcuts-backdrop')?.addEventListener('click', () => this.hide());
 
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isVisible) {
-        this.hide();
-      }
-    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.isVisible) {
+          e.stopImmediatePropagation();
+          this.hide();
+        }
+      },
+      { capture: true }
+    );
   }
 
   public show(): void {

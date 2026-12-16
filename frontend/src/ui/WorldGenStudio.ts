@@ -846,10 +846,14 @@ export class WorldGenStudio {
       .querySelector('#wg-back-to-2-btn')
       ?.addEventListener('click', () => this.setStep(2));
 
-    // Stepper header clicks
+    // Stepper header clicks (re-synthesize if prompt changed since last validation)
     this.stepIndicatorEls.forEach((item) => {
       item.addEventListener('click', () => {
         const step = parseInt(item.getAttribute('data-step') || '1', 10) as 1 | 2 | 3;
+        if (step >= 2 && this.promptInput.value !== this.promptText) {
+          void this.runSynthesis(this.promptInput.value, false).then(() => this.setStep(step));
+          return;
+        }
         this.setStep(step);
       });
     });
@@ -887,12 +891,17 @@ export class WorldGenStudio {
       this.manifestUniverse();
     });
 
-    // Keyboard Shortcuts (Escape to close; 'W' toggle centralized via InputManager -> TOGGLE_WORLD_GEN)
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isVisible) {
-        this.hide();
-      }
-    });
+    // Keyboard Shortcuts (Capture Escape when modal is open so background panels stay undisturbed)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.isVisible) {
+          e.stopImmediatePropagation();
+          this.hide();
+        }
+      },
+      { capture: true }
+    );
   }
 
   private async loadBackendPresets(): Promise<void> {
