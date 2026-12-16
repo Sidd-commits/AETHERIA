@@ -59,4 +59,16 @@ describe('Backend World Generation Endpoint', () => {
     expect(res.body.config.stars).toBe(20);
     expect(res.body.config.planets).toBeLessThanOrEqual(30);
   });
+
+  it('supports starless void prompts with zero stars and two black holes', async () => {
+    const res = await request(app)
+      .post('/api/worldgen/generate')
+      .send({ prompt: 'A dark purple void with two supermassive black holes and no stars' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.config.theme).toBe('void');
+    expect(res.body.config.stars).toBe(0);
+    expect(res.body.config.blackHoles).toBe(2);
+  });
 });

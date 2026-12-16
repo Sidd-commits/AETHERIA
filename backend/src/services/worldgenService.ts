@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 export const UniverseConfigSchema = z.object({
   theme: z.enum(['peaceful', 'chaotic', 'balanced', 'void', 'hyperdense', 'nebular']).default('balanced'),
   colorPalette: z.enum(['blue', 'fire', 'void', 'aurora', 'cyber', 'spectrum']).default('blue'),
-  stars: z.number().int().min(1).max(20).default(3),
+  stars: z.number().int().min(0).max(20).default(3),
   planets: z.number().int().min(0).max(30).default(5),
   blackHoles: z.number().int().min(0).max(5).default(0),
   gravity: z.number().min(0.1).max(5.0).default(1.0),
@@ -97,15 +97,18 @@ export class WorldgenService {
       colorPalette = 'spectrum';
     }
 
-    // Extract numbers or keywords for stars
+    // Extract numbers or keywords for stars (allow starless void scenes when explicitly starless or void with black holes)
     let stars = 3;
     const starRegexMatch = lower.match(/(\d+)\s*(?:suns?|stars?)/);
     if (starRegexMatch) {
-      stars = Math.max(1, Math.min(20, parseInt(starRegexMatch[1], 10)));
+      stars = Math.max(0, Math.min(20, parseInt(starRegexMatch[1], 10)));
+    } else if (lower.includes('no stars') || lower.includes('zero stars') || lower.includes('starless')) {
+      stars = 0;
     } else if (lower.includes('binary') || lower.includes('two suns') || lower.includes('2 suns') || lower.includes('twin')) stars = 2;
     else if (lower.includes('three suns') || lower.includes('3 suns') || lower.includes('triple')) stars = 3;
     else if (lower.includes('one sun') || lower.includes('single star') || lower.includes('sol')) stars = 1;
     else if (lower.includes('five') || lower.includes('5 stars')) stars = 5;
+    else if (theme === 'void' && (lower.includes('black hole') || lower.includes('singularity'))) stars = 0;
 
     // Planets (respect explicit count if provided, always clamped within schema [0..30])
     const planetRegexMatch = lower.match(/(\d+)\s*planets?/);
