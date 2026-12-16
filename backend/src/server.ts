@@ -12,26 +12,33 @@ import { presetsRouter } from './routes/presets.js';
 export function createApp() {
   const app = express();
 
-  // Allow trusted proxies
-  app.set('trust proxy', 1);
+  // Trust proxy only when deployed behind a verified reverse proxy (Vercel / Nginx)
+  app.set('trust proxy', process.env.VERCEL || process.env.TRUST_PROXY === 'true' ? 1 : false);
 
   // Security headers & body parsing
   app.use(securityHeaders);
   app.use(express.json({ limit: '100kb' })); // Restrict payload size against memory exhaustion
 
-  // CORS config
-  const allowedOrigins = env.FRONTEND_ORIGIN.split(',').map((o) => o.trim());
+  // CORS config (stateless JSON API - no cross-origin credentials required)
+  const allowedOrigins = new Set(env.FRONTEND_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean));
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps, curl, server-to-server)
+        // Allow requests with no origin (same-origin, curl, server-to-server)
         const currentEnv = process.env.NODE_ENV || env.NODE_ENV;
-        if (!origin || allowedOrigins.includes(origin) || currentEnv !== 'production') {
+        if (!origin || allowedOrigins.has(origin) || currentEnv !== 'production') {
           return callback(null, true);
         }
         return callback(null, false);
       },
-      credentials: true,
+      credentials: false,
       methods: ['GET', 'POST', 'OPTIONS']
     })
   );

@@ -1,6 +1,28 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 
+const SafePayloadSchema = z
+  .unknown()
+  .refine((val): val is Record<string, string | number | boolean> | undefined => {
+    if (val === undefined) return true;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+    for (const k of Object.keys(val)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k.length > 40) {
+        return false;
+      }
+      const v = (val as Record<string, unknown>)[k];
+      if (
+        !(typeof v === 'string' && v.length <= 120) &&
+        !(typeof v === 'number' && Number.isFinite(v)) &&
+        typeof v !== 'boolean'
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }, 'Invalid or unsafe command payload')
+  .optional();
+
 export const CommandPayloadSchema = z.object({
   type: z.enum([
     'SET_GRAVITY',
@@ -21,9 +43,9 @@ export const CommandPayloadSchema = z.object({
     'RESUME_LIVE',
     'REPLAY_LAST_EVENT'
   ]),
-  payload: z.record(z.string(), z.unknown()).optional(),
+  payload: SafePayloadSchema,
   confidence: z.number().min(0).max(1).default(0.95),
-  reasoning: z.string().optional()
+  reasoning: z.string().max(300).optional()
 });
 
 export type ParsedAICommand = z.infer<typeof CommandPayloadSchema>;
@@ -49,7 +71,7 @@ export class AIService {
               {
                 role: 'system',
                 content:
-                  'You are AETHERIA Voice Simulation Parser. Convert natural language universe commands into structured JSON. Allowed command types: SET_GRAVITY, TRIGGER_SUPERNOVA, RESET_ECOSYSTEM, SPAWN_GALAXY, SET_PALETTE, DESTROY_ENTITY, ALIGN_ORBITS, ENERGY_BURST, TOGGLE_ORBITAL_TRAJECTORIES, TOGGLE_SPACETIME_GRID, SET_INTEGRATOR_MODE, REWIND_TIMELINE, STEP_TIMELINE, RESUME_LIVE, REPLAY_LAST_EVENT. Never output executable code or markdown.'
+                  'You are AETHERIA Voice Simulation Parser. Convert natural language universe commands into structured JSON. Allowed command types: SET_GRAVITY, TRIGGER_SUPERNOVA, RESET_ECOSYSTEM, SPAWN_GALAXY, SPAWN_ENERGY_BURST, SPAWN_BLACK_HOLE, SET_PALETTE, DESTROY_ENTITY, ALIGN_ORBITS, TOGGLE_ORBITAL_TRAJECTORIES, TOGGLE_SPACETIME_GRID, SET_INTEGRATOR_MODE, REWIND_TIMELINE, STEP_TIMELINE, RESUME_LIVE, REPLAY_LAST_EVENT. Never output executable code or markdown.'
               },
               { role: 'user', content: text }
             ],

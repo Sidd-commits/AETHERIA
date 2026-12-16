@@ -23,9 +23,10 @@ worldgenRouter.post('/generate', async (req: Request, res: Response, next: NextF
     const validation = UniverseConfigSchema.safeParse(config);
 
     if (!validation.success) {
+      const isProd = process.env.NODE_ENV === 'production';
       res.status(500).json({
         error: 'World Generation Validation Failure',
-        details: z.treeifyError(validation.error)
+        ...(isProd ? {} : { details: z.treeifyError(validation.error) })
       });
       return;
     }

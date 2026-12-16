@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/server.js';
 import { resetRateLimitMap } from '../src/middleware/security.js';
+import { CommandPayloadSchema } from '../src/services/aiService.js';
 
 describe('Backend Security & Hardening Tests', () => {
   const app = createApp();
@@ -47,5 +48,38 @@ describe('Backend Security & Hardening Tests', () => {
       process.env.NODE_ENV = origEnv;
       resetRateLimitMap();
     }
+  });
+
+  it('omits Access-Control-Allow-Credentials and sanitizes malformed JSON syntax errors in production', async () => {
+    const origEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const prodApp = createApp();
+      const res = await request(prodApp)
+        .post('/api/ai/command')
+        .set('Content-Type', 'application/json')
+        .set('Origin', 'http://localhost:3003')
+        .send('{bad json');
+
+      expect(res.status).toBe(400);
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+      expect(res.body.message).toBe('Malformed JSON request payload.');
+    } finally {
+      process.env.NODE_ENV = origEnv;
+      resetRateLimitMap();
+    }
+  });
+
+  it('rejects nested objects or prototype keys in CommandPayloadSchema payloads', () => {
+    const nested = CommandPayloadSchema.safeParse({
+      type: 'SET_GRAVITY',
+      payload: { nested: { eval: 'bad' } }
+    });
+    expect(nested.success).toBe(false);
+
+    const proto = CommandPayloadSchema.safeParse(
+      JSON.parse('{"type":"SET_GRAVITY","payload":{"__proto__":1}}')
+    );
+    expect(proto.success).toBe(false);
   });
 });

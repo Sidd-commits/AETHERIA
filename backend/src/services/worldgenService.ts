@@ -107,9 +107,21 @@ export class WorldgenService {
     else if (lower.includes('one sun') || lower.includes('single star') || lower.includes('sol')) stars = 1;
     else if (lower.includes('five') || lower.includes('5 stars')) stars = 5;
 
+    // Planets (respect explicit count if provided, always clamped within schema [0..30])
+    const planetRegexMatch = lower.match(/(\d+)\s*planets?/);
+    let planets = planetRegexMatch
+      ? Math.max(0, Math.min(30, parseInt(planetRegexMatch[1], 10)))
+      : Math.max(2, Math.min(30, stars * 2));
+    if (lower.includes('no planets') || lower.includes('without planets')) {
+      planets = 0;
+    }
+
     // Black holes
     let blackHoles = 0;
-    if (lower.includes('black hole') || lower.includes('singularity')) {
+    const bhRegexMatch = lower.match(/(\d+)\s*(?:black holes?|singularities)/);
+    if (bhRegexMatch) {
+      blackHoles = Math.max(0, Math.min(5, parseInt(bhRegexMatch[1], 10)));
+    } else if (lower.includes('black hole') || lower.includes('singularity')) {
       blackHoles = 1;
       if (lower.includes('giant') || lower.includes('massive') || lower.includes('supermassive')) {
         blackHoles = 2;
@@ -134,7 +146,7 @@ export class WorldgenService {
       theme,
       colorPalette,
       stars,
-      planets: Math.max(2, stars * 2),
+      planets,
       blackHoles,
       gravity,
       energyDensity,

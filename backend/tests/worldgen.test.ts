@@ -46,5 +46,17 @@ describe('Backend World Generation Endpoint', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.config.stars).toBe(6);
+    expect(res.body.config.planets).toBe(12);
+  });
+
+  it('safely clamps inferred planets when 16 to 20 stars are requested instead of crashing with 500', async () => {
+    const res = await request(app)
+      .post('/api/worldgen/generate')
+      .send({ prompt: 'A hyperdense cluster with 20 stars' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.config.stars).toBe(20);
+    expect(res.body.config.planets).toBeLessThanOrEqual(30);
   });
 });

@@ -154,4 +154,20 @@ describe('Backend AI Command & Query Endpoints', () => {
     expect(blueRes.body.command.type).toBe('SET_PALETTE');
     expect(blueRes.body.command.payload.index).toBe(1);
   });
+
+  it('ignores non-numeric and null telemetry values and clamps extremes in /api/ai/query', async () => {
+    const res = await request(app)
+      .post('/api/ai/query')
+      .send({
+        query: 'System check',
+        telemetry: { fps: -50, particleCount: 99999999, stabilityScore: null, blackHoles: true }
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.answer).toContain('0 FPS');
+    expect(res.body.answer).toContain('1000000 active celestial particles');
+    expect(res.body.answer).not.toContain('Stability Index');
+    expect(res.body.answer).not.toContain('Active Singularities');
+    expect(res.body.answer).toContain('remain within equilibrium');
+  });
 });

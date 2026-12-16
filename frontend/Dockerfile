@@ -24,8 +24,8 @@ RUN npm run build
 # Stage 2: Production Server
 FROM nginx:alpine-slim AS runner
 
-# Remove default nginx static assets
-RUN rm -rf /usr/share/nginx/html/*
+# Remove default index page while preserving default 50x error page
+RUN rm -f /usr/share/nginx/html/index.html
 
 # Copy custom Nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf

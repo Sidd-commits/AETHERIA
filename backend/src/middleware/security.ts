@@ -104,12 +104,15 @@ export function errorHandler(
     });
     return;
   }
-  console.error('[API Error]', err.message, err.stack);
+  const isProd = (process.env.NODE_ENV || env.NODE_ENV) === 'production';
+  console.error('[API Error]', err.message, isProd ? '' : err.stack);
   res.status(status).json({
     error: status === 500 ? 'Internal Server Error' : err.name || 'Request Error',
     message:
-      (process.env.NODE_ENV || env.NODE_ENV) === 'production' && status === 500
+      isProd && status === 500
         ? 'An unexpected server error occurred.'
-        : err.message
+        : isProd && err instanceof SyntaxError
+          ? 'Malformed JSON request payload.'
+          : err.message
   });
 }
