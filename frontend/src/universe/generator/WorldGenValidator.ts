@@ -197,6 +197,7 @@ export class WorldGenValidator {
       return 'harmonic';
     if (t.includes('neb') || t.includes('gas') || t.includes('dust') || t.includes('cloud'))
       return 'nebular';
+    if (t.includes('hyperdense') || t.includes('dense')) return 'hyperdense';
     if (t.includes('void') || t.includes('dark') || t.includes('abyss') || t.includes('empty'))
       return 'void';
     return t.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'peaceful';

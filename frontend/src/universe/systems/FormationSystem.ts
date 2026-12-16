@@ -132,9 +132,9 @@ export class FormationSystem {
       });
     }
 
-    // Seed cosmic background dust in orbital disk
+    // Seed cosmic background dust in orbital disk matching Sol Prime mass (80.0)
     const count = Math.min(targetCount, particleSystem.getMaxCapacity());
-    particleSystem.seedAccretionDisk({ x: 0, y: 0, z: 0 }, 1.8, 12.0, count, [0.0, 0.95, 1.0]);
+    particleSystem.seedAccretionDisk({ x: 0, y: 0, z: 0 }, 1.8, 12.0, count, [0.0, 0.95, 1.0], 80.0);
 
     return entities;
   }
@@ -148,13 +148,16 @@ export class FormationSystem {
   ): UniverseEntity[] {
     const entities: UniverseEntity[] = [];
 
+    // Binary circular orbital speed around barycenter: sqrt(G * m / (2 * separation)) = sqrt(45 / 6.4) ~= 2.65
+    const binarySpeed = Math.sqrt(45.0 / (2 * 3.2));
+
     // Star A (Cyan Primary)
     const starA: UniverseEntity = {
       id: generateId('star'),
       type: 'STAR',
       name: 'Alpha Cyan',
       position: { x: -1.6, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 2.1 },
+      velocity: { x: 0, y: 0, z: binarySpeed },
       acceleration: { x: 0, y: 0, z: 0 },
       mass: 45.0,
       radius: 0.9,
@@ -172,7 +175,7 @@ export class FormationSystem {
       type: 'STAR',
       name: 'Beta Magenta',
       position: { x: 1.6, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: -2.1 },
+      velocity: { x: 0, y: 0, z: -binarySpeed },
       acceleration: { x: 0, y: 0, z: 0 },
       mass: 45.0,
       radius: 0.9,
@@ -305,9 +308,9 @@ export class FormationSystem {
       });
     }
 
-    // High-speed accretion disk
+    // High-speed accretion disk scaled to Gargantua Central mass (140.0)
     const count = Math.min(targetCount, particleSystem.getMaxCapacity());
-    particleSystem.seedAccretionDisk({ x: 0, y: 0, z: 0 }, 1.5, 7.5, count, [1.0, 0.4, 0.05]);
+    particleSystem.seedAccretionDisk({ x: 0, y: 0, z: 0 }, 1.5, 7.5, count, [1.0, 0.4, 0.05], 140.0);
 
     return entities;
   }

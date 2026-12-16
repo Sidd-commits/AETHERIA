@@ -121,5 +121,47 @@ describe('Universe Generation & WorldGenValidator Unit Tests', () => {
         buffer.positions[0] !== 0 || buffer.positions[1] !== 0 || buffer.positions[2] !== 0
       ).toBe(true);
     });
+
+    it('generates requested planets in starless void scenes and orbits multi-black-hole systems stably', () => {
+      const voidConfig: UniverseConfiguration = {
+        theme: 'void',
+        colorPalette: 'purple',
+        stars: 0,
+        planets: 5,
+        blackHoles: 0,
+        asteroidBelts: 1,
+        gravity: 1.0,
+        energyDensity: 0.5,
+        formationRate: 0.5
+      };
+
+      const voidOut = ProceduralUniverseGenerator.generate(
+        voidConfig,
+        particleSystem,
+        ecosystemSystem
+      );
+      expect(voidOut.entities.filter((e) => e.type === 'PLANET').length).toBe(5);
+
+      const multiBhConfig: UniverseConfiguration = {
+        theme: 'chaotic',
+        colorPalette: 'fire',
+        stars: 1,
+        planets: 2,
+        blackHoles: 2,
+        asteroidBelts: 0,
+        gravity: 1.2,
+        energyDensity: 0.7,
+        formationRate: 0.6
+      };
+
+      const bhOut = ProceduralUniverseGenerator.generate(
+        multiBhConfig,
+        particleSystem,
+        ecosystemSystem
+      );
+      const bhs = bhOut.entities.filter((e) => e.type === 'BLACK_HOLE');
+      expect(bhs.length).toBe(2);
+      expect(Math.hypot(bhs[0].velocity.x, bhs[0].velocity.z)).toBeGreaterThan(0);
+    });
   });
 });

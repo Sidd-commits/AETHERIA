@@ -10,6 +10,7 @@ export class ParticleSystem {
   private buffer: CosmicParticleBuffer;
   private bhXPool = new Float64Array(64);
   private bhZPool = new Float64Array(64);
+  private seededCount: number = 0;
 
   constructor(maxParticles: number = 20000) {
     this.buffer = {
@@ -44,7 +45,48 @@ export class ParticleSystem {
   }
 
   public setActiveCount(count: number): void {
-    this.buffer.count = Math.max(100, Math.min(this.buffer.maxCount, Math.round(count)));
+    const nextCount = Math.max(100, Math.min(this.buffer.maxCount, Math.round(count)));
+    // Seed newly expanded particle slots cleanly so scaling up quality avoids (0,0,0) singularity blobs
+    if (nextCount > this.seededCount) {
+      for (let i = this.seededCount; i < nextCount; i++) {
+        const i3 = i * 3;
+        const r = 2.0 + Math.random() * 14.0;
+        const theta = Math.random() * Math.PI * 2;
+        const y = (Math.random() - 0.5) * 0.5;
+        this.buffer.positions[i3] = Math.cos(theta) * r;
+        this.buffer.positions[i3 + 1] = y;
+        this.buffer.positions[i3 + 2] = Math.sin(theta) * r;
+
+        const speed = Math.sqrt(60.0 / r);
+        this.buffer.velocities[i3] = -Math.sin(theta) * speed;
+        this.buffer.velocities[i3 + 1] = 0;
+        this.buffer.velocities[i3 + 2] = Math.cos(theta) * speed;
+
+        if (this.seededCount > 0) {
+          const src = i % this.seededCount;
+          const src3 = src * 3;
+          this.buffer.colors[i3] = this.buffer.colors[src3];
+          this.buffer.colors[i3 + 1] = this.buffer.colors[src3 + 1];
+          this.buffer.colors[i3 + 2] = this.buffer.colors[src3 + 2];
+        } else {
+          this.buffer.colors[i3] = 0.0;
+          this.buffer.colors[i3 + 1] = 0.9;
+          this.buffer.colors[i3 + 2] = 1.0;
+        }
+        this.buffer.types[i] = 0;
+        this.buffer.sizes[i] = 0.18 + Math.random() * 0.14;
+        this.buffer.energies[i] = 1.0;
+        this.buffer.healths[i] = 1.0;
+        this.buffer.lifetimes[i] = Infinity;
+        this.buffer.ages[i] = 0;
+      }
+      this.seededCount = nextCount;
+    }
+    this.buffer.count = nextCount;
+  }
+
+  public markSeeded(count: number): void {
+    this.seededCount = Math.max(0, Math.min(this.buffer.maxCount, count));
   }
 
   /**
@@ -86,10 +128,12 @@ export class ParticleSystem {
     innerRadius: number,
     outerRadius: number,
     count: number,
-    color: [number, number, number] = [0.0, 0.95, 1.0]
+    color: [number, number, number] = [0.0, 0.95, 1.0],
+    centralMass: number = 60.0
   ): void {
     const num = Math.min(count, this.buffer.maxCount);
     this.buffer.count = num;
+    this.seededCount = num;
 
     for (let i = 0; i < num; i++) {
       const i3 = i * 3;
@@ -101,8 +145,8 @@ export class ParticleSystem {
       this.buffer.positions[i3 + 1] = center.y + heightNoise;
       this.buffer.positions[i3 + 2] = center.z + Math.sin(theta) * r;
 
-      // Keplerian orbital velocity in disk
-      const speed = Math.sqrt(1.5 / r);
+      // Keplerian orbital velocity scaled to central mass
+      const speed = Math.sqrt(Math.max(0.1, centralMass) / Math.max(0.2, r));
       this.buffer.velocities[i3] = -Math.sin(theta) * speed;
       this.buffer.velocities[i3 + 1] = 0;
       this.buffer.velocities[i3 + 2] = Math.cos(theta) * speed;
@@ -130,6 +174,7 @@ export class ParticleSystem {
   ): void {
     const num = Math.max(0, Math.min(count, this.buffer.maxCount));
     this.buffer.count = num;
+    this.seededCount = num;
     if (num === 0) return;
     const phi = Math.PI * (3 - Math.sqrt(5)); // Golden angle
 

@@ -134,12 +134,6 @@ export class UniverseEngine {
     }
     if (this.chronoEngine) {
       this.chronoEngine.reset();
-      this.chronoEngine.recordEventMarker(
-        'PRESET_LOAD',
-        `Preset: ${presetId}`,
-        this.simulationTime,
-        this.tickCount
-      );
     }
   }
 
@@ -165,12 +159,6 @@ export class UniverseEngine {
     }
     if (this.chronoEngine) {
       this.chronoEngine.reset();
-      this.chronoEngine.recordEventMarker(
-        'PRESET_LOAD',
-        `Universe: ${customConfig.theme}`,
-        this.simulationTime,
-        this.tickCount
-      );
     }
     return result;
   }
@@ -217,6 +205,12 @@ export class UniverseEngine {
   }
 
   public spawnEntity(partialEntity: Partial<UniverseEntity>): UniverseEntity {
+    if (this.entities.length >= this.config.maxEntities) {
+      const evictIdx = this.entities.findIndex((e) => e.isDead || e.type === 'ASTEROID');
+      if (evictIdx >= 0) {
+        this.entities.splice(evictIdx, 1);
+      }
+    }
     const id =
       partialEntity.id || `entity_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const entity: UniverseEntity = {
@@ -555,16 +549,21 @@ export class UniverseEngine {
    * Single deterministic tick (Zero GC)
    */
   private fixedTick(dt: number): void {
-    // 0. ChronoWarp Reversible Playback Interception
+    // 0. ChronoWarp Reversible Playback / Scrubbing Interception
     if (this.chronoEngine && this.chronoEngine.isReverse()) {
-      this.simulationTime = Math.max(0, this.simulationTime - dt);
       this.chronoEngine.tickReverse(this.particleSystem.getBuffer(), this.entities);
+      this.simulationTime = this.chronoEngine.getState().currentSimTime;
       if (this.config.showOrbitalTrajectories) {
         this.trajectorySystem.update(this.entities, this.config);
       }
       if (this.config.showSpacetimeGrid) {
         this.spacetimeGridSystem.update(this.entities, this.config, this.simulationTime);
       }
+      return;
+    }
+
+    if (this.chronoEngine && this.chronoEngine.getMode() === 'SCRUBBING') {
+      // Hold scrubbed historical frame frozen until user explicitly resumes live simulation
       return;
     }
 
@@ -680,6 +679,8 @@ export class UniverseEngine {
         dst.parentEntityId = undefined;
         dst.temperature = undefined;
         dst.luminosity = undefined;
+        dst.maxEnergy = undefined;
+        dst.metadata = undefined;
         Object.assign(dst, src);
         pos.x = src.position.x;
         pos.y = src.position.y;
@@ -767,6 +768,7 @@ export class UniverseEngine {
 
   public stepSimulationTimeline(delta: number): number {
     const offset = this.chronoEngine.step(delta, this.particleSystem.getBuffer(), this.entities);
+    this.simulationTime = this.chronoEngine.getState().currentSimTime;
     if (this.config.showOrbitalTrajectories) {
       this.trajectorySystem.update(this.entities, this.config);
     }
@@ -782,6 +784,9 @@ export class UniverseEngine {
       this.particleSystem.getBuffer(),
       this.entities
     );
+    if (!this.chronoEngine.isLive()) {
+      this.simulationTime = this.chronoEngine.getState().currentSimTime;
+    }
     if (this.config.showOrbitalTrajectories) {
       this.trajectorySystem.update(this.entities, this.config);
     }
@@ -801,6 +806,7 @@ export class UniverseEngine {
       this.entities
     );
     if (marker) {
+      this.simulationTime = this.chronoEngine.getState().currentSimTime;
       if (this.config.showOrbitalTrajectories) {
         this.trajectorySystem.update(this.entities, this.config);
       }

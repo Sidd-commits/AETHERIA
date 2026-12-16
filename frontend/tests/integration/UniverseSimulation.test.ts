@@ -195,4 +195,32 @@ describe('UniverseEngine Multi-Tick Integration Tests', () => {
     expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'BLACK_HOLE').length).toBe(1);
     expect(engine.getEntities().filter((e) => !e.isDead && e.type === 'STAR').length).toBe(1);
   });
+
+  it('initializes expanded particle buffer slots without zero-origin singularity blobs and freezes scrubbed ChronoWarp frames', () => {
+    engine.setActiveParticleCount(16000);
+    const snap = engine.getSnapshot();
+    const lastIdx = 15999;
+    expect(snap.particles.sizes[lastIdx]).toBeGreaterThan(0);
+    expect(
+      snap.particles.positions[lastIdx * 3] !== 0 || snap.particles.positions[lastIdx * 3 + 2] !== 0
+    ).toBe(true);
+
+    // Preset load should not synthesize a phantom event bookmark
+    expect(engine.getChronoState().markersCount).toBe(0);
+
+    for (let i = 0; i < 10; i++) {
+      engine.step(1 / 60);
+    }
+    engine.scrubSimulationTimeline(0.2);
+    const scrubbedTime = engine.getSnapshot().time;
+    expect(engine.getChronoState().mode).toBe('SCRUBBING');
+
+    // Subsequent live steps while SCRUBBING must hold the scrubbed historical frame frozen
+    engine.step(1 / 60);
+    expect(engine.getSnapshot().time).toBe(scrubbedTime);
+
+    engine.resumeLiveSimulation();
+    engine.step(1 / 60);
+    expect(engine.getSnapshot().time).toBeGreaterThan(scrubbedTime);
+  });
 });

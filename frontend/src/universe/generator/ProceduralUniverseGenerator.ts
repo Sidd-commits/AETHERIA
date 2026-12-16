@@ -48,21 +48,30 @@ export class ProceduralUniverseGenerator {
     if (validConfig.blackHoles > 0) {
       for (let i = 0; i < validConfig.blackHoles; i++) {
         const isCenter = i === 0 && validConfig.blackHoles === 1;
+        const angle = (i * Math.PI * 2) / validConfig.blackHoles;
+        const orbitRadius = 8.0 + Math.floor(i / 2) * 3.5;
         const bhPos = isCenter
           ? { x: 0, y: 0, z: 0 }
           : {
-              x: Math.cos((i * Math.PI * 2) / validConfig.blackHoles) * (8.0 + i * 4.0),
-              y: (Math.random() - 0.5) * 2.0,
-              z: Math.sin((i * Math.PI * 2) / validConfig.blackHoles) * (8.0 + i * 4.0)
+              x: Math.cos(angle) * orbitRadius,
+              y: (Math.random() - 0.5) * 1.0,
+              z: Math.sin(angle) * orbitRadius
             };
 
         const bhMass = isCenter ? 200.0 : 130.0;
+        const bhOrbitSpeed = isCenter
+          ? 0
+          : Math.sqrt((validConfig.gravity * bhMass * (validConfig.blackHoles - 1) * 0.45) / orbitRadius);
+        const bhVel = isCenter
+          ? { x: 0, y: 0, z: 0 }
+          : { x: -Math.sin(angle) * bhOrbitSpeed, y: 0, z: Math.cos(angle) * bhOrbitSpeed };
+
         const bh: UniverseEntity = {
           id: genId('blackhole'),
           type: 'BLACK_HOLE',
           name: isCenter ? 'Gargantua Central Singularity' : `Singularity-${i + 1}`,
           position: bhPos,
-          velocity: { x: 0, y: 0, z: 0 },
+          velocity: bhVel,
           acceleration: { x: 0, y: 0, z: 0 },
           mass: bhMass,
           radius: isCenter ? 1.4 : 1.0,
@@ -85,13 +94,19 @@ export class ProceduralUniverseGenerator {
 
     // 2. Synthesize Stars (Suns)
     const starEntities: UniverseEntity[] = [];
+    const hasCenterBH =
+      blackHoleEntities.length === 1 &&
+      blackHoleEntities[0].position.x === 0 &&
+      blackHoleEntities[0].position.z === 0;
+    const centerBHMass = hasCenterBH ? blackHoleEntities[0].mass : 0;
+
     if (validConfig.stars > 0) {
       if (validConfig.stars === 1) {
-        // Single Star
-        const hasCenterBH = blackHoleEntities.length > 0 && blackHoleEntities[0].position.x === 0;
-        const starPos = hasCenterBH ? { x: 5.5, y: 0, z: 0 } : { x: 0, y: 0, z: 0 };
+        // Single Star (placed safely outside central BH Roche limit when BH exists)
+        const orbitDist = 6.5;
+        const starPos = hasCenterBH ? { x: orbitDist, y: 0, z: 0 } : { x: 0, y: 0, z: 0 };
         const starVel = hasCenterBH
-          ? { x: 0, y: 0, z: Math.sqrt((validConfig.gravity * blackHoleEntities[0].mass) / 5.5) }
+          ? { x: 0, y: 0, z: Math.sqrt((validConfig.gravity * centerBHMass) / orbitDist) }
           : { x: 0, y: 0, z: 0 };
 
         const sun: UniverseEntity = {
@@ -116,40 +131,69 @@ export class ProceduralUniverseGenerator {
         starEntities.push(sun);
         generatedCounts.stars++;
       } else if (validConfig.stars === 2) {
-        // Binary Star System
+        // Binary Star System (orbit at safe radius outside central BH when BH is present)
         const binarySep = 4.2;
-        const binarySpeed = Math.sqrt((validConfig.gravity * 65.0) / (binarySep * 2));
         const colors = [palette.colors[4] || '#fee140', palette.colors[1] || '#00f2fe'];
 
-        for (let i = 0; i < 2; i++) {
-          const sign = i === 0 ? 1 : -1;
-          const star: UniverseEntity = {
-            id: genId('star_binary'),
-            type: 'STAR',
-            name: i === 0 ? 'Helios Alpha' : 'Helios Beta',
-            position: { x: sign * (binarySep / 2), y: 0, z: 0 },
-            velocity: { x: 0, y: 0, z: sign * binarySpeed },
-            acceleration: { x: 0, y: 0, z: 0 },
-            mass: 65.0,
-            radius: 1.05,
-            energy: 900.0,
-            maxEnergy: 900.0,
-            lifetime: Infinity,
-            age: 0,
-            isDead: false,
-            color: colors[i],
-            temperature: i === 0 ? 6500 : 9200,
-            luminosity: 1.4
-          };
-          entities.push(star);
-          starEntities.push(star);
-          generatedCounts.stars++;
+        if (hasCenterBH) {
+          const orbitRadius = 7.0;
+          const speed = Math.sqrt((validConfig.gravity * (centerBHMass + 65.0 * 0.25)) / orbitRadius);
+          for (let i = 0; i < 2; i++) {
+            const sign = i === 0 ? 1 : -1;
+            const star: UniverseEntity = {
+              id: genId('star_binary'),
+              type: 'STAR',
+              name: i === 0 ? 'Helios Alpha' : 'Helios Beta',
+              position: { x: sign * orbitRadius, y: 0, z: 0 },
+              velocity: { x: 0, y: 0, z: sign * speed },
+              acceleration: { x: 0, y: 0, z: 0 },
+              mass: 65.0,
+              radius: 1.05,
+              energy: 900.0,
+              maxEnergy: 900.0,
+              lifetime: Infinity,
+              age: 0,
+              isDead: false,
+              color: colors[i],
+              temperature: i === 0 ? 6500 : 9200,
+              luminosity: 1.4
+            };
+            entities.push(star);
+            starEntities.push(star);
+            generatedCounts.stars++;
+          }
+        } else {
+          const binarySpeed = Math.sqrt((validConfig.gravity * 65.0) / (binarySep * 2));
+          for (let i = 0; i < 2; i++) {
+            const sign = i === 0 ? 1 : -1;
+            const star: UniverseEntity = {
+              id: genId('star_binary'),
+              type: 'STAR',
+              name: i === 0 ? 'Helios Alpha' : 'Helios Beta',
+              position: { x: sign * (binarySep / 2), y: 0, z: 0 },
+              velocity: { x: 0, y: 0, z: sign * binarySpeed },
+              acceleration: { x: 0, y: 0, z: 0 },
+              mass: 65.0,
+              radius: 1.05,
+              energy: 900.0,
+              maxEnergy: 900.0,
+              lifetime: Infinity,
+              age: 0,
+              isDead: false,
+              color: colors[i],
+              temperature: i === 0 ? 6500 : 9200,
+              luminosity: 1.4
+            };
+            entities.push(star);
+            starEntities.push(star);
+            generatedCounts.stars++;
+          }
         }
       } else if (validConfig.stars === 3) {
-        // Trinary Star System (e.g. 3 suns)
+        // Trinary Star System (effective mutual gravitational mass = m / sqrt(3) + central BH mass)
         const trinaryRadius = 7.5;
-        const centerMass = blackHoleEntities.length > 0 ? blackHoleEntities[0].mass : 90.0;
-        const orbitSpeed = Math.sqrt((validConfig.gravity * centerMass) / trinaryRadius);
+        const effectiveCentralMass = 55.0 / Math.sqrt(3) + centerBHMass;
+        const orbitSpeed = Math.sqrt((validConfig.gravity * effectiveCentralMass) / trinaryRadius);
         const starColors = [
           palette.colors[4] || '#fee140',
           palette.colors[1] || '#00f2fe',
@@ -228,13 +272,17 @@ export class ProceduralUniverseGenerator {
       }
     }
 
-    // 3. Synthesize Planetary Systems
-    const primaryAttractor = starEntities[0] || blackHoleEntities[0];
-    const attractorMass = primaryAttractor ? primaryAttractor.mass : 80.0;
+    // 3. Synthesize Planetary Systems (always honor numPlanets, even in starless void scenes)
+    const primaryAttractor =
+      validConfig.stars >= 2 || !starEntities[0]
+        ? blackHoleEntities[0] || starEntities[0]
+        : starEntities[0];
+    const attractorMass = primaryAttractor ? primaryAttractor.mass : 25.0;
     const attractorPos = primaryAttractor ? primaryAttractor.position : { x: 0, y: 0, z: 0 };
+    const attractorVel = primaryAttractor ? primaryAttractor.velocity : { x: 0, y: 0, z: 0 };
     const numPlanets = validConfig.planets ?? validConfig.stars * 3;
 
-    if (numPlanets > 0 && primaryAttractor) {
+    if (numPlanets > 0) {
       const startOrbit = validConfig.stars >= 3 || validConfig.blackHoles > 0 ? 10.5 : 2.5;
       const orbitSpacing = validConfig.stars >= 3 ? 2.2 : 1.8;
 
@@ -256,9 +304,9 @@ export class ProceduralUniverseGenerator {
             z: attractorPos.z + Math.sin(angle) * orbitR
           },
           velocity: {
-            x: -Math.sin(angle) * orbitSpeed,
-            y: (Math.random() - 0.5) * (validConfig.theme === 'chaotic' ? 0.3 : 0.0),
-            z: Math.cos(angle) * orbitSpeed
+            x: attractorVel.x - Math.sin(angle) * orbitSpeed,
+            y: attractorVel.y + (Math.random() - 0.5) * (validConfig.theme === 'chaotic' ? 0.3 : 0.0),
+            z: attractorVel.z + Math.cos(angle) * orbitSpeed
           },
           acceleration: { x: 0, y: 0, z: 0 },
           mass: planetMass,
@@ -269,7 +317,7 @@ export class ProceduralUniverseGenerator {
           age: 0,
           isDead: false,
           color: planetColor,
-          parentEntityId: primaryAttractor.id,
+          parentEntityId: primaryAttractor?.id,
           orbitalRadius: orbitR,
           orbitalSpeed: orbitSpeed,
           orbitalAngle: angle
@@ -297,9 +345,9 @@ export class ProceduralUniverseGenerator {
             z: attractorPos.z + Math.sin(angle) * r
           },
           velocity: {
-            x: -Math.sin(angle) * speed,
-            y: (Math.random() - 0.5) * 0.1,
-            z: Math.cos(angle) * speed
+            x: attractorVel.x - Math.sin(angle) * speed,
+            y: attractorVel.y + (Math.random() - 0.5) * 0.1,
+            z: attractorVel.z + Math.cos(angle) * speed
           },
           acceleration: { x: 0, y: 0, z: 0 },
           mass: 0.1,
@@ -429,9 +477,14 @@ export class ProceduralUniverseGenerator {
       buffer.colors[i * 3 + 1] = c.g;
       buffer.colors[i * 3 + 2] = c.b;
 
+      buffer.types[i] = 0;
+      buffer.sizes[i] = 0.2 + Math.random() * 0.14;
+      buffer.ages[i] = 0;
+      buffer.healths[i] = 1.0;
       buffer.energies[i] = 1.0 * config.energyDensity;
       buffer.lifetimes[i] = 100.0 + Math.random() * 200.0;
     }
+    particleSystem.markSeeded(count);
   }
 
   private static hexToRgb(hex: string): { r: number; g: number; b: number } {

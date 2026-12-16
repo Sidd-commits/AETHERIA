@@ -25,10 +25,11 @@ export class EcosystemSystem {
   private prevPopulation: number = 0;
   private populationGrowthRate: number = 0;
   private growthSampleTimer: number = 0;
+  private elapsedTime: number = 0;
   private lastAvailableSlotCursor: number = 0;
 
-  // Spatial Partitioning Grid for O(1) neighbor lookups
-  private spatialGrid: SpatialHashGrid = new SpatialHashGrid(4.5, 4096, 20000);
+  // Spatial Partitioning Grid for O(1) neighbor lookups (supports up to 30k+ particles)
+  private spatialGrid: SpatialHashGrid = new SpatialHashGrid(4.5, 4096, 30000);
   private readonly closestEnergyOut = { index: -1, distSq: 0 };
 
   // Pre-allocated arrays for celestial entities to avoid per-frame .filter() allocations
@@ -109,7 +110,7 @@ export class EcosystemSystem {
         colors[i3 + 2] = 0.2;
         sizes[i] = 0.24 + Math.random() * 0.08;
       } else {
-        // 3. MATTER
+        // 3. MATTER (Preserve synthesized preset/palette gradient when non-black)
         types[i] = ECO_TYPE_MATTER;
         energies[i] = 0.2 + Math.random() * 0.2;
         healths[i] = 0;
@@ -119,10 +120,11 @@ export class EcosystemSystem {
         energyConsumptionRates[i] = 0;
         attractionPreferences[i] = 0;
 
-        // Visual: Slate Copper Cosmic Dust
-        colors[i3] = 0.55;
-        colors[i3 + 1] = 0.65;
-        colors[i3 + 2] = 0.78;
+        if (colors[i3] === 0 && colors[i3 + 1] === 0 && colors[i3 + 2] === 0) {
+          colors[i3] = 0.55;
+          colors[i3 + 1] = 0.65;
+          colors[i3 + 2] = 0.78;
+        }
         sizes[i] = 0.16 + Math.random() * 0.06;
       }
     }
@@ -169,6 +171,7 @@ export class EcosystemSystem {
 
     if (count === 0) return;
 
+    this.elapsedTime += dt;
     let livingCount = 0;
     let totalOrgEnergy = 0;
     let totalOrgAge = 0;
@@ -370,8 +373,8 @@ export class EcosystemSystem {
       } else if (type === ECO_TYPE_ENERGY) {
         energyParticlesCount++;
 
-        // Energy particles drift and slowly pulse
-        const shimmer = 0.85 + Math.sin(dt * 10.0 + i) * 0.15;
+        // Energy particles drift and slowly pulse using accumulated elapsed time
+        const shimmer = 0.85 + Math.sin(this.elapsedTime * 10.0 + i) * 0.15;
         colors[i3] = 1.0 * shimmer;
         colors[i3 + 1] = 0.85 * shimmer;
         colors[i3 + 2] = 0.25 * shimmer;
@@ -627,6 +630,7 @@ export class EcosystemSystem {
     this.prevPopulation = 0;
     this.populationGrowthRate = 0;
     this.growthSampleTimer = 0;
+    this.elapsedTime = 0;
     this.stats.population = 0;
     this.stats.energyCount = 0;
     this.stats.matterCount = 0;

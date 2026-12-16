@@ -86,10 +86,26 @@ export class CollisionSystem {
         }
 
         // 2. Celestial Body Contact Collision
-        if (dist < minDist && dist > 0.001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const nz = dz / dist;
+        if (dist < minDist) {
+          const safeDist = dist > 0.001 ? dist : 0.001;
+          const nx = dist > 0.001 ? dx / safeDist : 1.0;
+          const ny = dist > 0.001 ? dy / safeDist : 0.0;
+          const nz = dist > 0.001 ? dz / safeDist : 0.0;
+
+          // Positional separation prevents coincident/overlapping spawns from tunneling indefinitely
+          const overlap = minDist - dist;
+          const invMassA = 1 / eA.mass;
+          const invMassB = 1 / eB.mass;
+          const totalInvMass = invMassA + invMassB;
+          if (totalInvMass > 0 && Number.isFinite(totalInvMass)) {
+            const sep = overlap / totalInvMass;
+            eA.position.x -= sep * invMassA * nx;
+            eA.position.y -= sep * invMassA * ny;
+            eA.position.z -= sep * invMassA * nz;
+            eB.position.x += sep * invMassB * nx;
+            eB.position.y += sep * invMassB * ny;
+            eB.position.z += sep * invMassB * nz;
+          }
 
           // Relative velocity
           const rvx = eB.velocity.x - eA.velocity.x;
@@ -100,9 +116,6 @@ export class CollisionSystem {
           if (velAlongNormal < 0) {
             // Bodies moving toward each other
             const restitution = 0.35; // Inelastic collision
-            const invMassA = 1 / eA.mass;
-            const invMassB = 1 / eB.mass;
-            const totalInvMass = invMassA + invMassB;
             if (totalInvMass <= 0 || !Number.isFinite(totalInvMass)) continue;
 
             const impulseMagnitude =

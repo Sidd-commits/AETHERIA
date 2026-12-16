@@ -333,5 +333,37 @@ describe('Physics Calculations & Numerical Accuracy', () => {
       expect(indices).toContain(1);
       expect(indices).not.toContain(2);
     });
+
+    it('separates coincident overlapping celestial bodies during collision resolution', () => {
+      const bodyA: UniverseEntity = {
+        id: 'dup-a',
+        name: 'Dup A',
+        type: 'PLANET',
+        position: { x: 0, y: 0, z: 0 },
+        velocity: { x: 0, y: 0, z: 0 },
+        acceleration: { x: 0, y: 0, z: 0 },
+        mass: 2,
+        radius: 0.5,
+        energy: 50,
+        lifetime: Infinity,
+        age: 0,
+        isDead: false,
+        color: '#00f2fe'
+      };
+      const bodyB: UniverseEntity = {
+        ...bodyA,
+        id: 'dup-b',
+        name: 'Dup B',
+        position: { x: 0, y: 0, z: 0 }
+      };
+
+      collisionSystem.resolveBodyCollisions([bodyA, bodyB], config);
+      const separation = Math.hypot(
+        bodyB.position.x - bodyA.position.x,
+        bodyB.position.y - bodyA.position.y,
+        bodyB.position.z - bodyA.position.z
+      );
+      expect(separation).toBeGreaterThan(0.9);
+    });
   });
 });
