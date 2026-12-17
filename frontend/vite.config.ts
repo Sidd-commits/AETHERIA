@@ -19,7 +19,7 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {

@@ -24,6 +24,9 @@ export function createApp() {
   if (process.env.VERCEL_URL) {
     allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
   }
+  if (process.env.VERCEL_BRANCH_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_BRANCH_URL}`);
+  }
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
     allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
   }

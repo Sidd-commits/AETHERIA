@@ -82,4 +82,34 @@ describe('Backend Security & Hardening Tests', () => {
     );
     expect(proto.success).toBe(false);
   });
+
+  it('allows Vercel deployment URLs in production CORS without manual FRONTEND_ORIGIN overrides', async () => {
+    const origEnv = process.env.NODE_ENV;
+    const origVercelUrl = process.env.VERCEL_URL;
+    const origBranchUrl = process.env.VERCEL_BRANCH_URL;
+    process.env.NODE_ENV = 'production';
+    process.env.VERCEL_URL = 'aetheria-preview-123.vercel.app';
+    process.env.VERCEL_BRANCH_URL = 'aetheria-git-main.vercel.app';
+    try {
+      const prodApp = createApp();
+      const previewRes = await request(prodApp)
+        .get('/api/health')
+        .set('Origin', 'https://aetheria-preview-123.vercel.app');
+      expect(previewRes.headers['access-control-allow-origin']).toBe(
+        'https://aetheria-preview-123.vercel.app'
+      );
+
+      const branchRes = await request(prodApp)
+        .get('/api/health')
+        .set('Origin', 'https://aetheria-git-main.vercel.app');
+      expect(branchRes.headers['access-control-allow-origin']).toBe(
+        'https://aetheria-git-main.vercel.app'
+      );
+    } finally {
+      process.env.NODE_ENV = origEnv;
+      process.env.VERCEL_URL = origVercelUrl;
+      process.env.VERCEL_BRANCH_URL = origBranchUrl;
+      resetRateLimitMap();
+    }
+  });
 });
